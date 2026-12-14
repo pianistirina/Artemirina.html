@@ -1,0 +1,2138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Ирина и Артем</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #2a1a3a; font-family: Arial, sans-serif;
+    touch-action: none; user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hud {
+    position: fixed; top: 10px; left: 0; right: 0;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 16px; color: #fff; font-weight: bold;
+    font-size: 17px; text-shadow: 0 2px 4px #000; pointer-events: none;
+    z-index: 3;
+  }
+  #hud .center { font-size: 13px; opacity: 0.85; text-align: center; line-height: 1.35; }
+  #hud .right { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+  #score { pointer-events: none; }
+  #menuBtn, #musicBtn {
+    pointer-events: auto; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 10px;
+    background: rgba(255,255,255,0.15); border: 2px solid rgba(255,255,255,0.5);
+    color: #fff; font-size: 18px; line-height: 36px; text-align: center;
+    backdrop-filter: blur(4px); user-select: none;
+  }
+  #menuBtn { font-size: 20px; }
+  #menuBtn:active, #musicBtn:active { background: rgba(255,255,255,0.35); }
+  #overlay {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(10,5,25,0.9); color: #fff; text-align: center; padding: 24px;
+    z-index: 10;
+  }
+  #overlay h1 { font-size: 26px; margin-bottom: 12px; }
+  #overlay p { font-size: 17px; margin-bottom: 10px; opacity: 0.92; max-width: 440px; line-height: 1.5; }
+  #overlay .small { font-size: 14px; opacity: 0.7; }
+  #overlay button {
+    margin-top: 18px; padding: 14px 32px; font-size: 20px; font-weight: bold;
+    border: none; border-radius: 14px; background: #e8508a; color: #fff;
+    box-shadow: 0 4px 0 #a83060;
+  }
+  #overlay button:active { transform: translateY(3px); box-shadow: 0 1px 0 #a83060; }
+  #hint {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    color: #fff; font-size: 14px; opacity: 0.7; text-align: center;
+    pointer-events: none; text-shadow: 0 2px 4px #000;
+    transition: opacity 0.6s; z-index: 3;
+  }
+  #menuPanel {
+    position: fixed; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: flex-start;
+    background: rgba(15,8,30,0.96); color: #fff;
+    z-index: 20; padding: 16px; overflow-y: auto;
+  }
+  #menuPanel h2 { font-size: 26px; margin-bottom: 4px; }
+  #menuPanel .subtitle { font-size: 14px; opacity: 0.7; margin-bottom: 20px; }
+  #tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab {
+    padding: 10px 22px; font-size: 16px; font-weight: bold;
+    border-radius: 10px; cursor: pointer; border: 2px solid #444;
+    background: rgba(255,255,255,0.05); color: #fff;
+    transition: all 0.2s;
+  }
+  .tab.active { background: #e8508a; border-color: #e8508a; }
+  #levelGrid, #skinGrid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; width: 100%; max-width: 900px;
+  }
+  #skinGrid { display: none; }
+  .chapterHeader {
+    grid-column: 1 / -1; font-size: 18px; font-weight: bold;
+    margin: 12px 0 4px; padding: 8px 12px; border-radius: 8px;
+    background: rgba(232,80,138,0.15); border-left: 4px solid #e8508a;
+  }
+  .levelCard {
+    border-radius: 14px; padding: 14px 12px;
+    text-align: left; position: relative;
+    border: 2px solid #444; background: rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; min-height: 130px;
+  }
+  .levelCard.completed { border-color: #4ac060; background: rgba(74,192,96,0.12); }
+  .levelCard.current { border-color: #e8508a; background: rgba(232,80,138,0.15); animation: pulseBorder 1.8s infinite; }
+  .levelCard.locked { opacity: 0.45; cursor: not-allowed; }
+  @keyframes pulseBorder {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232,80,138,0.5); }
+    50% { box-shadow: 0 0 0 8px rgba(232,80,138,0); }
+  }
+  .levelCard .num { font-size: 13px; font-weight: bold; opacity: 0.7; letter-spacing: 1px; margin-bottom: 4px; }
+  .levelCard .name { font-size: 16px; font-weight: bold; margin-bottom: 8px; line-height: 1.2; }
+  .levelCard .status { font-size: 13px; margin-top: auto; display: flex; align-items: center; gap: 6px; }
+  .levelCard .best { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+  .levelCard .playBtn {
+    margin-top: 8px; padding: 8px 12px; font-size: 14px; font-weight: bold;
+    border: none; border-radius: 8px; background: #e8508a; color: #fff; cursor: pointer;
+    box-shadow: 0 3px 0 #a83060;
+  }
+  .levelCard .playBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #a83060; }
+  .levelCard.locked .playBtn { background: #444; box-shadow: 0 3px 0 #222; cursor: not-allowed; }
+  .skinCard {
+    border-radius: 14px; padding: 12px;
+    text-align: center; border: 2px solid #444;
+    background: rgba(255,255,255,0.05);
+    display: flex; flex-direction: column; align-items: center;
+    cursor: pointer; transition: transform 0.1s, border-color 0.2s;
+  }
+  .skinCard.locked { opacity: 0.45; cursor: not-allowed; }
+  .skinCard.selected { border-color: #4ac060; background: rgba(74,192,96,0.15); }
+  .skinCard canvas { width: 80px; height: 120px; }
+  .skinCard .skinName { font-size: 15px; font-weight: bold; margin-top: 6px; }
+  .skinCard .skinBadge { font-size: 12px; margin-top: 6px; padding: 3px 8px; border-radius: 6px; }
+  .skinCard .skinBadge.unlocked { background: rgba(74,192,96,0.3); color: #a0e8b0; }
+  .skinCard .skinBadge.locked { background: rgba(255,255,255,0.1); color: #aaa; }
+  #menuFooter { margin-top: 20px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; padding-bottom: 20px; }
+  #menuFooter button {
+    padding: 12px 22px; font-size: 16px; font-weight: bold;
+    border: none; border-radius: 12px; cursor: pointer;
+  }
+  #closeBtn { background: #e8508a; color: #fff; box-shadow: 0 3px 0 #a83060; }
+  #resetBtn { background: rgba(255,255,255,0.1); color: #fff; border: 2px solid #666; }
+  #closeBtn:active, #resetBtn:active { transform: translateY(2px); }
+  #pianoHint {
+    position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%);
+    padding: 10px 20px; border-radius: 12px;
+    background: rgba(232,80,138,0.9); color: #fff; font-weight: bold;
+    font-size: 15px; display: none; z-index: 4;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    pointer-events: none;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <span id="lives">❤️❤️❤️</span>
+  <span class="center" id="status">Ур. 1 · Сердечки: 0 / 5</span>
+  <span class="right">
+    <span id="score">💛 0</span>
+    <span id="musicBtn" title="Музыка">🎵</span>
+    <span id="menuBtn" title="Меню">☰</span>
+  </span>
+</div>
+
+<div id="hint">Коснись и веди палец · Свайп вверх = прыжок</div>
+<div id="pianoHint">🎹 Тапни по роялю — войти в мир рояля</div>
+
+<div id="overlay">
+  <h1 id="ovTitle"></h1>
+  <p id="ovText"></p>
+  <p id="ovText2" class="small"></p>
+  <button id="ovBtn">Играть</button>
+</div>
+
+<div id="menuPanel">
+  <h2>🗺 Меню</h2>
+  <div class="subtitle" id="menuSubtitle"></div>
+  <div id="tabs">
+    <div class="tab active" data-tab="levels">🗺 Уровни</div>
+    <div class="tab" data-tab="skins">🎨 Скины</div>
+  </div>
+  <div id="levelGrid"></div>
+  <div id="skinGrid"></div>
+  <div id="menuFooter">
+    <button id="closeBtn">Продолжить</button>
+    <button id="resetBtn">Сбросить прогресс</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0;
+
+  function resize() {
+    W = canvas.clientWidth;
+    H = canvas.clientHeight;
+    canvas.width = W * devicePixelRatio;
+    canvas.height = H * devicePixelRatio;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ============ АУДИО ============
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) {}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq, duration = 0.12, type = 'sine', vol = 0.15) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  }
+  const PIANO_NOTES = [196.00, 220.00, 246.94, 261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33, 659.25];
+  function playPianoNote() {
+    if (!audioCtx) return;
+    const freq = PIANO_NOTES[Math.floor(Math.random() * PIANO_NOTES.length)];
+    beep(freq, 0.4, 'triangle', 0.12);
+  }
+  function playCollectSound() { beep(880, 0.1, 'sine', 0.12); setTimeout(() => beep(1320, 0.08, 'sine', 0.1), 50); }
+  function playCoinSound() { beep(1046, 0.08, 'sine', 0.15); setTimeout(() => beep(1568, 0.1, 'sine', 0.12), 40); }
+  function playHitSound() { beep(150, 0.25, 'sawtooth', 0.15); }
+  function playDashSound() { beep(220, 0.15, 'sawtooth', 0.1); setTimeout(() => beep(330, 0.15, 'sawtooth', 0.08), 60); }
+  function playWinSound() {
+    [523.3, 659.3, 784.0, 1046.5].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'sine', 0.12), i * 100));
+  }
+  function vibrate(ms) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+  // ============ ФОНОВАЯ МУЗЫКА ============
+  let musicCtx = null;
+  let musicGain = null;
+  let musicTimer = null;
+  let musicMuted = false;
+  const MUSIC_SCALE = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3];
+  const MUSIC_CHORDS = [
+    [261.6, 329.6, 392.0], [293.7, 349.2, 440.0], [329.6, 392.0, 493.9],
+    [349.2, 440.0, 523.3], [392.0, 493.9, 587.3], [440.0, 523.3, 659.3],
+  ];
+  function startMusic() {
+    if (musicCtx) return;
+    try { musicCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return; }
+    musicGain = musicCtx.createGain();
+    musicGain.gain.value = musicMuted ? 0 : 0.05;
+    musicGain.connect(musicCtx.destination);
+    scheduleAmbient();
+  }
+  function scheduleAmbient() {
+    if (!musicCtx) return;
+    const now = musicCtx.currentTime;
+    const chord = MUSIC_CHORDS[Math.floor(Math.random() * MUSIC_CHORDS.length)];
+    chord.forEach((freq, i) => {
+      const osc = musicCtx.createOscillator();
+      const g = musicCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      g.gain.setValueAtTime(0, now);
+      g.gain.linearRampToValueAtTime(0.5, now + 1.5);
+      g.gain.linearRampToValueAtTime(0, now + 5.5);
+      osc.connect(g); g.connect(musicGain);
+      osc.start(now + i * 0.15); osc.stop(now + 6);
+    });
+    if (Math.random() < 0.7) {
+      const note = MUSIC_SCALE[Math.floor(Math.random() * MUSIC_SCALE.length)] * 2;
+      const osc = musicCtx.createOscillator();
+      const g = musicCtx.createGain();
+      osc.type = 'triangle'; osc.frequency.value = note;
+      g.gain.setValueAtTime(0, now + 1);
+      g.gain.linearRampToValueAtTime(0.15, now + 1.3);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 3);
+      osc.connect(g); g.connect(musicGain);
+      osc.start(now + 1); osc.stop(now + 3.2);
+    }
+    musicTimer = setTimeout(scheduleAmbient, 5000 + Math.random() * 2000);
+  }
+  function toggleMusic() {
+    musicMuted = !musicMuted;
+    if (musicGain) musicGain.gain.value = musicMuted ? 0 : 0.05;
+    const btn = document.getElementById('musicBtn');
+    if (btn) btn.textContent = musicMuted ? '🔇' : '🎵';
+    try { localStorage.setItem('irina_artem_music_muted', musicMuted ? '1' : '0'); } catch (_) {}
+  }
+  try { if (localStorage.getItem('irina_artem_music_muted') === '1') musicMuted = true; } catch (_) {}
+
+  // ============ КОНСТАНТЫ ============
+  const ARTEM_SPEED = 240;
+  const LIVES_START = 3;
+  const TOUCH_DEADZONE = 10;
+  const STORAGE_KEY = 'irina_artem_progress_v4';
+  const JUMP_DURATION = 0.6;
+  const JUMP_HEIGHT = 70;
+  const SPEED_BOOST_MULT = 1.5;
+  const SPEED_BOOST_DURATION = 5;
+  const PIANO_COOLDOWN = 0.7;
+  const IRINA_SLOW_MULT = 0.7;
+  const IRINA_SLOW_DURATION = 10;
+  const TURTLE_SLOW_MULT = 0.5;
+
+  // ============ СКИНЫ ============
+  const SKINS = [
+    { id: 'classic', name: '👕 Классика', desc: 'Синяя футболка', check: () => true, draw: drawSkinClassic },
+    { id: 'gentleman', name: '🎩 Джентльмен', desc: 'Пройти 3 уровня', check: () => completedCount() >= 3, draw: drawSkinGentleman },
+    { id: 'schoolboy', name: '🏫 Школьник', desc: 'Пройти «Школу»', check: () => !!progress.completed[4], draw: drawSkinSchoolboy },
+    { id: 'cosmonaut', name: '🚀 Космонавт', desc: 'Пройти 8 уровней', check: () => completedCount() >= 8, draw: drawSkinCosmonaut },
+    { id: 'ninja', name: '🥷 Ниндзя', desc: 'Собрать 50 💛/💰 всего', check: () => progress.totalHearts >= 50, draw: drawSkinNinja },
+    { id: 'king', name: '👑 Король', desc: 'Пройти все уровни', check: () => completedCount() >= LEVELS.length, draw: drawSkinKing },
+  ];  // ============ ГЛАВЫ ============
+  const CHAPTERS = [
+    {
+      title: '🏠 Глава 1: Дом',
+      intro: [
+        'Артем и Ирина были друзьями.',
+        'Они ходили гулять и общались.',
+        'Но пока что-то пошло не так…',
+        'Артем накосячил и решил заблокировать Ирину.',
+        'Но это было зря.',
+      ],
+    },
+    {
+      title: '📚 Глава 2: Учёба',
+      intro: [
+        'Артем и Ирина оказались в одном классе.',
+        'Посмотрим, удастся ли Артему убежать?',
+      ],
+    },
+    {
+      title: '🌍 Глава 3: Путешествие',
+      intro: [
+        'Артем и Ирина решили отправиться в путешествие.',
+        'Что же из этого выйдет?',
+      ],
+    },
+  ];
+
+  // ============ УРОВНИ ============
+  const LEVELS = [
+    // --- Глава 1: Дом (деньги) ---
+    { name: '🌙 Первая встреча', chapter: 0, hearts: 5, irinaSpeed: 100, irinaPerHeart: 10, dash: false,
+      obstacles: [], decor: [
+        { xp: 0.05, yp: 0.10, wp: 0.12, hp: 0.07, type: 'couch' },
+        { xp: 0.82, yp: 0.80, wp: 0.10, hp: 0.06, type: 'plant' },
+      ], floorColor1: '#3a2450', floorColor2: '#5a3a70', special: {} },
+    { name: '🛋 Гостиная', chapter: 0, hearts: 7, irinaSpeed: 120, irinaPerHeart: 12, dash: false,
+      obstacles: [
+        { xp: 0.28, yp: 0.18, wp: 0.14, hp: 0.07 },
+        { xp: 0.60, yp: 0.68, wp: 0.14, hp: 0.06 },
+        { xp: 0.62, yp: 0.30, wp: 0.20, hp: 0.14 },
+      ], decor: [
+        { xp: 0.28, yp: 0.18, wp: 0.14, hp: 0.07, type: 'couch' },
+        { xp: 0.60, yp: 0.68, wp: 0.14, hp: 0.06, type: 'table' },
+        { xp: 0.05, yp: 0.62, wp: 0.10, hp: 0.20, type: 'shelf' },
+        { xp: 0.82, yp: 0.15, wp: 0.14, hp: 0.18, type: 'tv' },
+        { xp: 0.40, yp: 0.85, wp: 0.18, hp: 0.10, type: 'rug' },
+        { xp: 0.62, yp: 0.30, wp: 0.20, hp: 0.14, type: 'piano' },
+        { xp: 0.88, yp: 0.85, wp: 0.08, hp: 0.08, type: 'plant' },
+      ], floorColor1: '#4a2c2a', floorColor2: '#7a4a3a', special: { piano: true } },
+    { name: '🍳 Кухня', chapter: 0, hearts: 8, irinaSpeed: 140, irinaPerHeart: 12, dash: false,
+      obstacles: [
+        { xp: 0.35, yp: 0.35, wp: 0.28, hp: 0.10 },
+        { xp: 0.05, yp: 0.10, wp: 0.14, hp: 0.12 },
+        { xp: 0.75, yp: 0.65, wp: 0.16, hp: 0.06 },
+      ], decor: [
+        { xp: 0.35, yp: 0.35, wp: 0.28, hp: 0.10, type: 'island' },
+        { xp: 0.05, yp: 0.10, wp: 0.14, hp: 0.12, type: 'fridge' },
+        { xp: 0.75, yp: 0.65, wp: 0.16, hp: 0.06, type: 'table' },
+        { xp: 0.62, yp: 0.10, wp: 0.32, hp: 0.08, type: 'cabinet' },
+        { xp: 0.05, yp: 0.72, wp: 0.14, hp: 0.14, type: 'stove' },
+        { xp: 0.85, yp: 0.85, wp: 0.10, hp: 0.10, type: 'plant' },
+      ], floorColor1: '#2a3a3a', floorColor2: '#4a5a5a', special: {} },
+    { name: '🛏 Спальня', chapter: 0, hearts: 9, irinaSpeed: 160, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.20, yp: 0.30, wp: 0.20, hp: 0.22 },
+        { xp: 0.68, yp: 0.15, wp: 0.14, hp: 0.10 },
+        { xp: 0.72, yp: 0.68, wp: 0.18, hp: 0.08 },
+      ], decor: [
+        { xp: 0.20, yp: 0.30, wp: 0.20, hp: 0.22, type: 'bed' },
+        { xp: 0.68, yp: 0.15, wp: 0.14, hp: 0.10, type: 'wardrobe' },
+        { xp: 0.72, yp: 0.68, wp: 0.18, hp: 0.08, type: 'dresser' },
+        { xp: 0.45, yp: 0.55, wp: 0.14, hp: 0.08, type: 'chair' },
+        { xp: 0.85, yp: 0.85, wp: 0.10, hp: 0.10, type: 'plant' },
+        { xp: 0.25, yp: 0.85, wp: 0.20, hp: 0.10, type: 'rug' },
+      ], floorColor1: '#2a2a4a', floorColor2: '#4a4a7a', special: {} },
+    // --- Глава 2: Учёба (сердечки) ---
+    { name: '🏫 Школа', chapter: 1, hearts: 9, irinaSpeed: 160, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.15, yp: 0.30, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.40, yp: 0.30, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.65, yp: 0.30, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.15, yp: 0.55, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.40, yp: 0.55, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.65, yp: 0.55, wp: 0.14, hp: 0.08, jumpable: true },
+        { xp: 0.38, yp: 0.78, wp: 0.22, hp: 0.08 },
+      ], decor: [
+        { xp: 0.15, yp: 0.30, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.40, yp: 0.30, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.65, yp: 0.30, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.15, yp: 0.55, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.40, yp: 0.55, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.65, yp: 0.55, wp: 0.14, hp: 0.08, type: 'desk' },
+        { xp: 0.38, yp: 0.78, wp: 0.22, hp: 0.08, type: 'teacherDesk' },
+        { xp: 0.10, yp: 0.05, wp: 0.80, hp: 0.08, type: 'blackboard' },
+        { xp: 0.88, yp: 0.10, wp: 0.08, hp: 0.20, type: 'bookshelf' },
+      ], floorColor1: '#3a2a1a', floorColor2: '#6a4a2a', special: { jumpable: true } },
+    { name: '🏙 Улица', chapter: 1, hearts: 10, irinaSpeed: 170, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.10, yp: 0.15, wp: 0.16, hp: 0.14 },
+        { xp: 0.45, yp: 0.12, wp: 0.16, hp: 0.14 },
+        { xp: 0.78, yp: 0.15, wp: 0.16, hp: 0.14 },
+      ], decor: [
+        { xp: 0.10, yp: 0.15, wp: 0.16, hp: 0.14, type: 'building' },
+        { xp: 0.45, yp: 0.12, wp: 0.16, hp: 0.14, type: 'building' },
+        { xp: 0.78, yp: 0.15, wp: 0.16, hp: 0.14, type: 'building' },
+        { xp: 0.05, yp: 0.75, wp: 0.06, hp: 0.10, type: 'tree' },
+        { xp: 0.35, yp: 0.78, wp: 0.06, hp: 0.10, type: 'tree' },
+        { xp: 0.92, yp: 0.40, wp: 0.04, hp: 0.12, type: 'lamp' },
+        { xp: 0.50, yp: 0.40, wp: 0.04, hp: 0.12, type: 'lamp' },
+        { xp: 0.00, yp: 0.50, wp: 1.00, hp: 0.08, type: 'road' },
+      ], floorColor1: '#2a2a2a', floorColor2: '#4a4a4a', special: { cars: true } },
+    { name: '🎼 Музыкальная школа', chapter: 1, hearts: 9, irinaSpeed: 160, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.10, yp: 0.30, wp: 0.12, hp: 0.10 },
+        { xp: 0.25, yp: 0.30, wp: 0.12, hp: 0.10 },
+        { xp: 0.40, yp: 0.30, wp: 0.12, hp: 0.10 },
+        { xp: 0.55, yp: 0.30, wp: 0.12, hp: 0.10 },
+        { xp: 0.70, yp: 0.30, wp: 0.12, hp: 0.10 },
+        { xp: 0.25, yp: 0.65, wp: 0.50, hp: 0.10 },
+        { xp: 0.42, yp: 0.12, wp: 0.16, hp: 0.12 },
+      ], decor: [
+        { xp: 0.20, yp: 0.62, wp: 0.60, hp: 0.16, type: 'stage' },
+        { xp: 0.10, yp: 0.30, wp: 0.12, hp: 0.10, type: 'chair' },
+        { xp: 0.25, yp: 0.30, wp: 0.12, hp: 0.10, type: 'chair' },
+        { xp: 0.40, yp: 0.30, wp: 0.12, hp: 0.10, type: 'chair' },
+        { xp: 0.55, yp: 0.30, wp: 0.12, hp: 0.10, type: 'chair' },
+        { xp: 0.70, yp: 0.30, wp: 0.12, hp: 0.10, type: 'chair' },
+        { xp: 0.42, yp: 0.12, wp: 0.16, hp: 0.12, type: 'piano' },
+        { xp: 0.05, yp: 0.10, wp: 0.04, hp: 0.40, type: 'column' },
+        { xp: 0.91, yp: 0.10, wp: 0.04, hp: 0.40, type: 'column' },
+        { xp: 0.20, yp: 0.00, wp: 0.60, hp: 0.04, type: 'curtain' },
+        { xp: 0.08, yp: 0.55, wp: 0.04, hp: 0.04, type: 'noteDecor' },
+        { xp: 0.88, yp: 0.55, wp: 0.04, hp: 0.04, type: 'noteDecor' },
+      ], floorColor1: '#3a1a2a', floorColor2: '#6a2a4a', special: { piano: true, musicHall: true } },
+    // --- Глава 3: Путешествие (сердечки) ---
+    { name: '🏖 Пляж', chapter: 2, hearts: 9, irinaSpeed: 155, irinaPerHeart: 13, dash: false,
+      obstacles: [
+        { xp: 0.20, yp: 0.55, wp: 0.14, hp: 0.06 },
+        { xp: 0.55, yp: 0.30, wp: 0.16, hp: 0.06 },
+        { xp: 0.75, yp: 0.65, wp: 0.12, hp: 0.08 },
+      ], decor: [
+        { xp: 0.00, yp: 0.78, wp: 1.00, hp: 0.22, type: 'sand' },
+        { xp: 0.00, yp: 0.00, wp: 1.00, hp: 0.22, type: 'sea' },
+        { xp: 0.20, yp: 0.55, wp: 0.14, hp: 0.06, type: 'lounger' },
+        { xp: 0.55, yp: 0.30, wp: 0.16, hp: 0.06, type: 'umbrella' },
+        { xp: 0.75, yp: 0.65, wp: 0.12, hp: 0.08, type: 'lounger' },
+        { xp: 0.10, yp: 0.40, wp: 0.05, hp: 0.08, type: 'palm' },
+        { xp: 0.88, yp: 0.40, wp: 0.05, hp: 0.08, type: 'palm' },
+        { xp: 0.40, yp: 0.85, wp: 0.10, hp: 0.05, type: 'starfish' },
+        { xp: 0.65, yp: 0.88, wp: 0.06, hp: 0.04, type: 'shell' },
+      ], floorColor1: '#3a7aa0', floorColor2: '#a0d0e0', special: { beach: true } },
+    { name: '🏰 Замок', chapter: 2, hearts: 10, irinaSpeed: 165, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.15, yp: 0.20, wp: 0.06, hp: 0.30 },
+        { xp: 0.45, yp: 0.20, wp: 0.06, hp: 0.30 },
+        { xp: 0.75, yp: 0.20, wp: 0.06, hp: 0.30 },
+        { xp: 0.30, yp: 0.70, wp: 0.16, hp: 0.10 },
+      ], decor: [
+        { xp: 0.15, yp: 0.20, wp: 0.06, hp: 0.30, type: 'castleColumn' },
+        { xp: 0.45, yp: 0.20, wp: 0.06, hp: 0.30, type: 'castleColumn' },
+        { xp: 0.75, yp: 0.20, wp: 0.06, hp: 0.30, type: 'castleColumn' },
+        { xp: 0.30, yp: 0.70, wp: 0.16, hp: 0.10, type: 'treasure' },
+        { xp: 0.55, yp: 0.70, wp: 0.16, hp: 0.10, type: 'treasure' },
+        { xp: 0.00, yp: 0.88, wp: 1.00, hp: 0.12, type: 'castleFloor' },
+        { xp: 0.00, yp: 0.00, wp: 1.00, hp: 0.06, type: 'castleBanner' },
+        { xp: 0.85, yp: 0.55, wp: 0.08, hp: 0.20, type: 'torch' },
+        { xp: 0.05, yp: 0.55, wp: 0.08, hp: 0.20, type: 'torch' },
+      ], floorColor1: '#2a1a3a', floorColor2: '#4a2a5a', special: { castle: true } },
+    { name: '🚢 Корабль', chapter: 2, hearts: 9, irinaSpeed: 160, irinaPerHeart: 13, dash: false,
+      obstacles: [
+        { xp: 0.25, yp: 0.30, wp: 0.12, hp: 0.08 },
+        { xp: 0.55, yp: 0.45, wp: 0.12, hp: 0.08 },
+        { xp: 0.40, yp: 0.65, wp: 0.20, hp: 0.06 },
+      ], decor: [
+        { xp: 0.00, yp: 0.80, wp: 1.00, hp: 0.20, type: 'deck' },
+        { xp: 0.25, yp: 0.30, wp: 0.12, hp: 0.08, type: 'barrel' },
+        { xp: 0.55, yp: 0.45, wp: 0.12, hp: 0.08, type: 'crate' },
+        { xp: 0.40, yp: 0.65, wp: 0.20, hp: 0.06, type: 'rope' },
+        { xp: 0.75, yp: 0.20, wp: 0.14, hp: 0.30, type: 'mast' },
+        { xp: 0.00, yp: 0.00, wp: 1.00, hp: 0.04, type: 'sail' },
+      ], floorColor1: '#2a4a6a', floorColor2: '#4a7aa0', special: { ship: true } },
+    { name: '🏝 Тайный остров', chapter: 2, hearts: 10, irinaSpeed: 170, irinaPerHeart: 14, dash: false,
+      obstacles: [
+        { xp: 0.20, yp: 0.40, wp: 0.10, hp: 0.08 },
+        { xp: 0.60, yp: 0.30, wp: 0.10, hp: 0.08 },
+        { xp: 0.45, yp: 0.65, wp: 0.14, hp: 0.08 },
+      ], decor: [
+        { xp: 0.00, yp: 0.75, wp: 1.00, hp: 0.25, type: 'sand' },
+        { xp: 0.10, yp: 0.30, wp: 0.08, hp: 0.20, type: 'palm' },
+        { xp: 0.80, yp: 0.30, wp: 0.08, hp: 0.20, type: 'palm' },
+        { xp: 0.20, yp: 0.40, wp: 0.10, hp: 0.08, type: 'rock' },
+        { xp: 0.60, yp: 0.30, wp: 0.10, hp: 0.08, type: 'rock' },
+        { xp: 0.45, yp: 0.65, wp: 0.14, hp: 0.08, type: 'treasure' },
+        { xp: 0.00, yp: 0.00, wp: 1.00, hp: 0.20, type: 'sea' },
+      ], floorColor1: '#1a3a5a', floorColor2: '#3a7aa0', special: { island: true } },
+    { name: '🏃 Финал', chapter: 2, hearts: 10, irinaSpeed: 175, irinaPerHeart: 14, dash: true,
+      obstacles: [
+        { xp: 0.18, yp: 0.20, wp: 0.12, hp: 0.10 },
+        { xp: 0.70, yp: 0.20, wp: 0.12, hp: 0.10 },
+        { xp: 0.42, yp: 0.45, wp: 0.16, hp: 0.10 },
+        { xp: 0.18, yp: 0.75, wp: 0.12, hp: 0.06 },
+        { xp: 0.70, yp: 0.75, wp: 0.12, hp: 0.06 },
+        { xp: 0.45, yp: 0.15, wp: 0.14, hp: 0.10 },
+      ], decor: [
+        { xp: 0.18, yp: 0.20, wp: 0.12, hp: 0.10, type: 'couch' },
+        { xp: 0.70, yp: 0.20, wp: 0.12, hp: 0.10, type: 'tv' },
+        { xp: 0.42, yp: 0.45, wp: 0.16, hp: 0.10, type: 'table' },
+        { xp: 0.18, yp: 0.75, wp: 0.12, hp: 0.06, type: 'dresser' },
+        { xp: 0.70, yp: 0.75, wp: 0.12, hp: 0.06, type: 'cabinet' },
+        { xp: 0.04, yp: 0.50, wp: 0.08, hp: 0.16, type: 'shelf' },
+        { xp: 0.88, yp: 0.50, wp: 0.08, hp: 0.16, type: 'shelf' },
+        { xp: 0.45, yp: 0.15, wp: 0.14, hp: 0.10, type: 'piano' },
+      ], floorColor1: '#3a1a3a', floorColor2: '#6a2a5a', special: { piano: true } },
+  ];
+
+  // ============ ПРОГРЕСС ============
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        return {
+          completed: p.completed || {},
+          current: typeof p.current === 'number' ? p.current : 0,
+          totalHearts: p.totalHearts || 0,
+          selectedSkin: p.selectedSkin || 'classic',
+          seenChapters: p.seenChapters || {},
+        };
+      }
+    } catch (_) {}
+    return { completed: {}, current: 0, totalHearts: 0, selectedSkin: 'classic', seenChapters: {} };
+  }
+  function saveProgress() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (_) {}
+  }
+  let progress = loadProgress();
+  function completedCount() { return Object.keys(progress.completed).length; }
+  function currentSkin() { return SKINS.find(s => s.id === progress.selectedSkin) || SKINS[0]; }  // ============ СОСТОЯНИЕ ============
+  let artem, irina, hearts, obstacles, decor, movingCars, bonusFlowers;
+  let score, lives, irinaSpeed, state;
+  let levelIndex = 0;
+  let elapsed = 0, startTime = 0;
+  let invuln = 0, msg = null, msgTimer = 0;
+  let keys = {};
+  let dashTimer = 0, dashCooldown = 0;
+  let target = null, pointerActive = false;
+  let jumpTimer = 0;
+  let speedBoostTimer = 0;
+  let pianoCooldown = 0;
+  let spaceStars = [];
+  let irinaSlowTimer = 0;
+  let pianoWorld = null;
+  let pointerStartX = 0, pointerStartY = 0, pointerStartTime = 0;
+  let carSlowItem = null;
+  let carSlowTimer = 0;
+  let bonusMelody = null;
+
+  // ============ HUD ============
+  const livesEl = document.getElementById('lives');
+  const scoreEl = document.getElementById('score');
+  const statusEl = document.getElementById('status');
+  const overlay = document.getElementById('overlay');
+  const ovTitle = document.getElementById('ovTitle');
+  const ovText = document.getElementById('ovText');
+  const ovText2 = document.getElementById('ovText2');
+  const ovBtn = document.getElementById('ovBtn');
+  const hintEl = document.getElementById('hint');
+  const menuBtn = document.getElementById('menuBtn');
+  const musicBtn = document.getElementById('musicBtn');
+  const menuPanel = document.getElementById('menuPanel');
+  const levelGrid = document.getElementById('levelGrid');
+  const skinGrid = document.getElementById('skinGrid');
+  const closeBtn = document.getElementById('closeBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const menuSubtitle = document.getElementById('menuSubtitle');
+  const pianoHintEl = document.getElementById('pianoHint');
+  const tabs = document.querySelectorAll('.tab');
+
+  if (musicMuted) musicBtn.textContent = '🔇';
+
+  function level() { return LEVELS[levelIndex]; }
+  function isMoneyChapter() { return level().chapter === 0; }
+
+  function updateHUD() {
+    livesEl.textContent = '❤️'.repeat(Math.max(lives, 0)) || '💔';
+    const icon = isMoneyChapter() ? '💰' : '💛';
+    const label = isMoneyChapter() ? 'Монеты' : 'Сердечки';
+    scoreEl.textContent = icon + ' ' + score;
+    let status = `Ур. ${levelIndex + 1} · ${label}: ${score} / ${level().hearts}`;
+    if (speedBoostTimer > 0) status += ` ⚡${speedBoostTimer.toFixed(0)}`;
+    if (irinaSlowTimer > 0) status += ` 🐢${irinaSlowTimer.toFixed(0)}`;
+    if (carSlowTimer > 0) status += ` 🚗${carSlowTimer.toFixed(0)}`;
+    statusEl.textContent = status;
+  }
+
+  function showStory(title, lines, onNext) {
+    ovTitle.textContent = title;
+    ovText.innerHTML = lines.map((l, i) =>
+      `<span style="display:block;margin-bottom:8px;opacity:0;animation:fadeIn 0.6s ${i * 0.7}s forwards">${l}</span>`
+    ).join('');
+    ovText2.textContent = '';
+    ovBtn.textContent = 'Дальше →';
+    overlay.style.display = 'flex';
+    ovBtn.onclick = () => { ensureAudio(); startMusic(); onNext(); };
+  }
+  function showOverlay(title, text, sub, btn, cb) {
+    ovTitle.textContent = title;
+    ovText.textContent = text;
+    ovText2.textContent = sub || '';
+    ovBtn.textContent = btn;
+    overlay.style.display = 'flex';
+    ovBtn.onclick = () => { ensureAudio(); startMusic(); cb(); };
+  }
+  function hideOverlay() { overlay.style.display = 'none'; }
+
+  function renderMenu() {
+    renderLevels();
+    renderSkins();
+    menuSubtitle.textContent = `Пройдено: ${completedCount()} из ${LEVELS.length} · Собрано: ${progress.totalHearts}`;
+  }
+
+  function renderLevels() {
+    levelGrid.innerHTML = '';
+    let lastChapter = -1;
+    LEVELS.forEach((cfg, i) => {
+      if (cfg.chapter !== lastChapter) {
+        lastChapter = cfg.chapter;
+        const header = document.createElement('div');
+        header.className = 'chapterHeader';
+        header.textContent = CHAPTERS[cfg.chapter].title;
+        levelGrid.appendChild(header);
+      }
+      const done = !!progress.completed[i];
+      const isCurrent = i === progress.current && !done;
+      const isLocked = i > progress.current;
+      const card = document.createElement('div');
+      card.className = 'levelCard' +
+        (done ? ' completed' : '') + (isCurrent ? ' current' : '') + (isLocked ? ' locked' : '');
+      let statusIcon, statusText, btnText;
+      if (done) { statusIcon = '✅'; statusText = 'Пройден'; btnText = 'Переиграть'; }
+      else if (isLocked) { statusIcon = '🔒'; statusText = 'Закрыт'; btnText = 'Заблокирован'; }
+      else { statusIcon = '🎯'; statusText = 'Текущий'; btnText = 'Играть'; }
+      const bestTime = progress.completed[i] && progress.completed[i].best;
+      card.innerHTML = `
+        <div class="num">УРОВЕНЬ ${i + 1}</div>
+        <div class="name">${cfg.name}</div>
+        <div class="status">${statusIcon} ${statusText}</div>
+        ${bestTime ? `<div class="best">⏱ ${bestTime.toFixed(1)} с</div>` : ''}
+        <button class="playBtn" ${isLocked ? 'disabled' : ''}>${btnText}</button>
+      `;
+      const btn = card.querySelector('.playBtn');
+      if (!isLocked) btn.onclick = () => { ensureAudio(); hideMenu(); requestLevel(i); };
+      levelGrid.appendChild(card);
+    });
+  }
+
+  function renderSkins() {
+    skinGrid.innerHTML = '';
+    SKINS.forEach(skin => {
+      const unlocked = skin.check();
+      const selected = progress.selectedSkin === skin.id;
+      const card = document.createElement('div');
+      card.className = 'skinCard' + (unlocked ? '' : ' locked') + (selected ? ' selected' : '');
+      const c = document.createElement('canvas');
+      c.width = 80 * devicePixelRatio;
+      c.height = 120 * devicePixelRatio;
+      const cctx = c.getContext('2d');
+      cctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      skin.draw(cctx, 27, 30, 26, 56);
+      card.appendChild(c);
+      const badge = unlocked
+        ? (selected ? '<div class="skinBadge unlocked">✓ Выбран</div>' : '<div class="skinBadge unlocked">Открыт</div>')
+        : `<div class="skinBadge locked">🔒 ${skin.desc}</div>`;
+      card.insertAdjacentHTML('beforeend', `
+        <div class="skinName">${skin.name}</div>
+        ${badge}
+      `);
+      if (unlocked) {
+        card.onclick = () => {
+          progress.selectedSkin = skin.id;
+          saveProgress();
+          renderSkins();
+        };
+      }
+      skinGrid.appendChild(card);
+    });
+  }
+
+  function openMenu() {
+    if (state === 'playing') state = 'paused';
+    renderMenu();
+    menuPanel.style.display = 'flex';
+  }
+  function hideMenu() {
+    menuPanel.style.display = 'none';
+    if (state === 'paused') state = 'playing';
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      if (tab.dataset.tab === 'levels') {
+        levelGrid.style.display = 'grid';
+        skinGrid.style.display = 'none';
+      } else {
+        levelGrid.style.display = 'none';
+        skinGrid.style.display = 'grid';
+      }
+    });
+  });
+
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); ensureAudio(); startMusic(); openMenu(); });
+  musicBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    ensureAudio();
+    startMusic();
+    toggleMusic();
+  });
+  closeBtn.addEventListener('click', () => {
+    ensureAudio();
+    if (state === 'paused' && !artem) { hideMenu(); requestLevel(progress.current); }
+    else hideMenu();
+  });
+  resetBtn.addEventListener('click', () => {
+    if (confirm('Сбросить весь прогресс? Все уровни, скины и собранное обнулятся.')) {
+      progress = { completed: {}, current: 0, totalHearts: 0, selectedSkin: 'classic', seenChapters: {} };
+      saveProgress();
+      renderMenu();
+      hideMenu();
+      requestLevel(0);
+    }
+  });
+
+  function requestLevel(idx) {
+    idx = Math.max(0, Math.min(LEVELS.length - 1, idx));
+    const ch = LEVELS[idx].chapter;
+    if (!progress.seenChapters[ch]) {
+      progress.seenChapters[ch] = true;
+      saveProgress();
+      showStory(CHAPTERS[ch].title, CHAPTERS[ch].intro, () => startLevel(idx));
+    } else {
+      startLevel(idx);
+    }
+  }
+
+  function startLevel(idx) {
+    startMusic();
+    levelIndex = Math.max(0, Math.min(LEVELS.length - 1, idx));
+    const cfg = level();
+    if (levelIndex > progress.current) progress.current = levelIndex;
+    saveProgress();
+
+    score = 0;
+    lives = LIVES_START;
+    irinaSpeed = cfg.irinaSpeed;
+    state = 'playing';
+    elapsed = 0; startTime = performance.now();
+    invuln = 0; msg = null; msgTimer = 0;
+    dashTimer = 0; dashCooldown = 2.0;
+    target = null; pointerActive = false;
+    jumpTimer = 0; speedBoostTimer = 0; pianoCooldown = 0;
+    irinaSlowTimer = 0; carSlowTimer = 0;
+    pianoWorld = null; carSlowItem = null; bonusMelody = null;
+    pianoHintEl.style.display = 'none';
+
+    artem = { x: W * 0.15, y: H * 0.5, w: 26, h: 56, dir: 1 };
+    irina = { x: W * 0.85, y: H * 0.5, w: 26, h: 54, dir: -1 };
+
+    obstacles = cfg.obstacles.map(o => ({
+      x: o.xp * W, y: o.yp * H, w: o.wp * W, h: o.hp * H, jumpable: !!o.jumpable
+    }));
+    decor = cfg.decor.map(d => ({
+      x: d.xp * W, y: d.yp * H, w: d.wp * W, h: d.hp * H, type: d.type,
+    }));
+
+    movingCars = [];
+    if (cfg.special && cfg.special.cars) {
+      const roadY = H * 0.5;
+      for (let i = 0; i < 3; i++) {
+        movingCars.push({
+          x: Math.random() * W, y: roadY + (i % 2 === 0 ? -4 : 16),
+          w: W * 0.09, h: H * 0.06,
+          speed: 80 + Math.random() * 60, dir: i % 2 === 0 ? 1 : -1,
+          color: ['#e8508a', '#4080c0', '#40a060'][i % 3],
+        });
+      }
+      carSlowItem = { x: W * 0.5, y: H * 0.35, r: 18, phase: 0, collected: false };
+    }
+
+    bonusFlowers = [];
+    if (cfg.special && cfg.special.flowers) {
+      for (let i = 0; i < 3; i++) {
+        bonusFlowers.push({
+          x: 60 + Math.random() * (W - 120),
+          y: 80 + Math.random() * (H - 200),
+          r: 14, phase: Math.random() * 6.28, collected: false,
+        });
+      }
+    }
+
+    spaceStars = [];
+    if (cfg.special && cfg.special.space) {
+      for (let i = 0; i < 60; i++) {
+        spaceStars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.5 + 0.3, tw: Math.random() * 6.28 });
+      }
+    }
+
+    hearts = [];
+    let tries = 0;
+    while (hearts.length < cfg.hearts && tries < 800) {
+      tries++;
+      const h = { x: 40 + Math.random() * (W - 80), y: 70 + Math.random() * (H - 170), r: 16, phase: Math.random() * 6.28, collected: false };
+      if (obstacles.some(o => circleRect(h.x, h.y, 30, o))) continue;
+      if (Math.hypot(h.x - artem.x, h.y - artem.y) < 90) continue;
+      if (Math.hypot(h.x - irina.x, h.y - irina.y) < 110) continue;
+      if (hearts.some(o => Math.hypot(o.x - h.x, o.y - h.y) < 70)) continue;
+      hearts.push(h);
+    }
+
+    hintEl.style.opacity = '1';
+    setTimeout(() => { hintEl.style.opacity = '0'; }, 5000);
+
+    updateHUD();
+    hideOverlay();
+    hideMenu();
+  }  function circleRect(cx, cy, cr, r) {
+    const nx = Math.max(r.x, Math.min(cx, r.x + r.w));
+    const ny = Math.max(r.y, Math.min(cy, r.y + r.h));
+    const dx = cx - nx, dy = cy - ny;
+    return dx * dx + dy * dy < cr * cr;
+  }
+  function rectRect(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  function moveEntity(e, dx, dy, ignoreJumpable = false) {
+    e.x += dx;
+    if (e.x < 0) e.x = 0;
+    if (e.x + e.w > W) e.x = W - e.w;
+    for (const o of obstacles) {
+      if (ignoreJumpable && o.jumpable) continue;
+      if (rectRect(e, o)) {
+        if (dx > 0) e.x = o.x - e.w;
+        else if (dx < 0) e.x = o.x + o.w;
+      }
+    }
+    e.y += dy;
+    if (e.y < 0) e.y = 0;
+    if (e.y + e.h > H) e.y = H - e.h;
+    for (const o of obstacles) {
+      if (ignoreJumpable && o.jumpable) continue;
+      if (rectRect(e, o)) {
+        if (dy > 0) e.y = o.y - e.h;
+        else if (dy < 0) e.y = o.y + o.h;
+      }
+    }
+  }
+
+  function updateIrina(dt) {
+    const cx = irina.x + irina.w / 2, cy = irina.y + irina.h / 2;
+    const ax = artem.x + artem.w / 2, ay = artem.y + artem.h / 2;
+    let dx = ax - cx, dy = ay - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    dx /= dist; dy /= dist;
+    const lookX = cx + dx * 40, lookY = cy + dy * 40;
+    for (const o of obstacles) {
+      if (circleRect(lookX, lookY, 22, o)) {
+        const perpX = -dy, perpY = dx;
+        const t1 = { x: cx + perpX * 60, y: cy + perpY * 60 };
+        const t2 = { x: cx - perpX * 60, y: cy - perpY * 60 };
+        const hit1 = obstacles.some(o => circleRect(t1.x, t1.y, 25, o));
+        const hit2 = obstacles.some(o => circleRect(t2.x, t2.y, 25, o));
+        if (!hit1) { dx = perpX; dy = perpY; }
+        else if (!hit2) { dx = -perpX; dy = -perpY; }
+        break;
+      }
+    }
+    if (dx > 0.05) irina.dir = 1;
+    else if (dx < -0.05) irina.dir = -1;
+    let speed = irinaSpeed;
+    if (irinaSlowTimer > 0) {
+      // 🐢 Если замедление от черепашки (на уровне с машинами) — сильнее
+      const isTurtleSlow = (level().special && level().special.cars) && carSlowTimer > 0;
+      speed *= isTurtleSlow ? TURTLE_SLOW_MULT : IRINA_SLOW_MULT;
+    }
+    if (level().dash) {
+      dashCooldown -= dt;
+      if (dashCooldown <= 0 && dist < 220 && dist > 60 && dashTimer <= 0) {
+        dashTimer = 0.45; dashCooldown = 3.5;
+        msg = 'Ирина сделала рывок! 💨'; msgTimer = 1.0;
+        playDashSound();
+      }
+      if (dashTimer > 0) { speed *= 2.4; dashTimer -= dt; }
+    }
+    moveEntity(irina, dx * speed * dt, dy * speed * dt);
+  }
+
+  const MELODY_SEQUENCES = [
+    { name: 'Восходящая', notes: ['C4','D4','E4','F4','G4'] },
+    { name: 'Нисходящая', notes: ['G4','F4','E4','D4','C4'] },
+    { name: 'Трезвучие', notes: ['C4','E4','G4'] },
+    { name: 'Пентатоника', notes: ['C4','D4','E4','G4','A4'] },
+    { name: 'Арпеджио', notes: ['G3','C4','E4','G4','C5'] },
+    { name: 'Колыбельная', notes: ['E4','D4','C4','D4','E4'] },
+  ];
+
+  function enterPianoWorld() {
+    const KEYS = [
+      { note: 'G3', freq: 196.00 }, { note: 'A3', freq: 220.00 }, { note: 'B3', freq: 246.94 },
+      { note: 'C4', freq: 261.63 }, { note: 'D4', freq: 293.66 }, { note: 'E4', freq: 329.63 },
+      { note: 'F4', freq: 349.23 }, { note: 'G4', freq: 392.00 }, { note: 'A4', freq: 440.00 },
+      { note: 'B4', freq: 493.88 }, { note: 'C5', freq: 523.25 }, { note: 'D5', freq: 587.33 },
+      { note: 'E5', freq: 659.25 },
+    ];
+    const blackAbove = {
+      'G3': true, 'A3': true, 'B3': false, 'C4': true, 'D4': true, 'E4': false,
+      'F4': true, 'G4': true, 'A4': true, 'B4': false, 'C5': true, 'D5': true, 'E5': false,
+    };
+    const keyW = W / KEYS.length;
+    const keyH = 70;
+    const pianoY = H - keyH - 20;
+    const pianoSteps = [];
+    for (let i = 0; i < KEYS.length; i++) {
+      pianoSteps.push({ x: i * keyW, y: pianoY, w: keyW, h: keyH, keyIndex: i });
+    }
+    const melody = MELODY_SEQUENCES[Math.floor(Math.random() * MELODY_SEQUENCES.length)];
+    const targetIndices = melody.notes.map(n => KEYS.findIndex(k => k.note === n));
+    bonusMelody = {
+      name: melody.name,
+      notes: melody.notes.slice(),
+      targetIndices,
+      progress: 0,
+      completed: false,
+      wrongFlash: 0,
+    };
+    pianoWorld = {
+      active: true,
+      keys: KEYS,
+      blackAbove,
+      keyW, keyH, pianoY,
+      pianoSteps,
+      artem: { x: W * 0.1, y: pianoY - 60, w: 26, h: 56, vy: 0, onGround: true },
+      target: null, pointerActive: false,
+      savedElapsed: elapsed,
+      _lastKeyPlayed: null,
+      _lastKeyPlayedTime: 0,
+      _exitPending: false,
+    };
+    pianoHintEl.style.display = 'none';
+    state = 'piano';
+  }
+
+  function playKeyInPianoWorld(idx) {
+    const pw = pianoWorld;
+    if (!pw) return;
+    const freq = pw.keys[idx].freq;
+    const noteName = pw.keys[idx].note;
+    beep(freq, 0.5, 'triangle', 0.15);
+    pw._lastKeyPlayed = idx;
+    pw._lastKeyPlayedTime = performance.now();
+
+    if (!bonusMelody || bonusMelody.completed) return;
+
+    const expectedIdx = bonusMelody.targetIndices[bonusMelody.progress];
+    if (idx === expectedIdx) {
+      bonusMelody.progress++;
+      if (bonusMelody.progress >= bonusMelody.notes.length) {
+        bonusMelody.completed = true;
+        irinaSlowTimer = IRINA_SLOW_DURATION;
+        msg = `🎼 Мелодия «${bonusMelody.name}» сыграна! 🐢 Ирина замедлена`;
+        msgTimer = 3;
+        playWinSound();
+      } else {
+        msg = `🎵 ${noteName} ✓ · ${bonusMelody.progress}/${bonusMelody.notes.length}`;
+        msgTimer = 1.0;
+      }
+    } else {
+      bonusMelody.progress = 0;
+      bonusMelody.wrongFlash = 0.4;
+      beep(110, 0.2, 'sawtooth', 0.1);
+      msg = '❌ Не та нота! Начни сначала';
+      msgTimer = 1.2;
+    }
+  }
+
+  function exitPianoWorld(success) {
+    if (success) {
+      irinaSlowTimer = IRINA_SLOW_DURATION;
+      msg = `🐢 Ирина замедлена на ${IRINA_SLOW_DURATION} сек!`;
+      msgTimer = 2.5;
+      playWinSound();
+    } else {
+      msg = 'Ты вышел из мира рояля';
+      msgTimer = 2;
+    }
+    const savedElapsed = pianoWorld ? pianoWorld.savedElapsed : elapsed;
+    pianoWorld = null;
+    bonusMelody = null;
+    state = 'playing';
+    elapsed = savedElapsed;
+    startTime = performance.now() - elapsed * 1000;
+  }
+
+  function updatePianoWorld(dt) {
+    const pw = pianoWorld;
+    if (!pw) return;
+    if (bonusMelody && bonusMelody.wrongFlash > 0) bonusMelody.wrongFlash -= dt;
+
+    const GRAV = 1.0;
+    const SPEED = 220;
+    const MAX_VY = 15;
+
+    let dx = 0;
+    if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx -= 1;
+    if (keys['ArrowRight'] || keys['d'] || keys['D']) dx += 1;
+    if (dx === 0 && pw.pointerActive && pw.target) {
+      const acx = pw.artem.x + pw.artem.w / 2;
+      const tdx = pw.target.x - acx;
+      if (Math.abs(tdx) > 8) dx = Math.sign(tdx);
+    }
+
+    pw.artem.vy += GRAV;
+    if (pw.artem.vy > MAX_VY) pw.artem.vy = MAX_VY;
+    pw.artem.y += pw.artem.vy;
+    pw.artem.x += dx * SPEED * dt;
+    pw.artem.x = clamp(pw.artem.x, 0, W - pw.artem.w);
+    const wasOnGround = pw.artem.onGround;
+    pw.artem.onGround = false;
+
+    for (const s of pw.pianoSteps) {
+      if (pw.artem.x + pw.artem.w > s.x && pw.artem.x < s.x + s.w &&
+          pw.artem.vy >= 0 &&
+          pw.artem.y + pw.artem.h >= s.y && pw.artem.y + pw.artem.h <= s.y + s.h + 20) {
+        pw.artem.y = s.y - pw.artem.h;
+        pw.artem.vy = 0;
+        pw.artem.onGround = true;
+        if (!wasOnGround) {
+          if (pw._lastKeyPlayed !== s.keyIndex) {
+            playKeyInPianoWorld(s.keyIndex);
+          }
+        }
+        break;
+      }
+    }
+    if (!pw.artem.onGround) pw._lastKeyPlayed = null;
+
+    if (bonusMelody && bonusMelody.completed && !pw._exitPending) {
+      pw._exitPending = true;
+      setTimeout(() => { if (pianoWorld) exitPianoWorld(true); }, 1500);
+    }
+
+    if (pw.artem.y > H + 100) { exitPianoWorld(false); }
+  }
+
+  function drawPianoWorld() {
+    const pw = pianoWorld;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1a0a2a');
+    g.addColorStop(1, '#4a1a3a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 0.25;
+    for (let i = 0; i < 25; i++) {
+      const x = (i * 137) % W;
+      const y = (i * 211 + performance.now() / 50) % H;
+      ctx.fillStyle = '#ffeb60';
+      ctx.font = '14px Arial';
+      ctx.fillText('♪', x, y);
+    }
+    ctx.globalAlpha = 1;
+
+    if (bonusMelody) {
+      const boxW = Math.min(W - 40, 600);
+      const boxX = (W - boxW) / 2;
+      const boxY = 100;
+      const boxH = 80;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      roundRect(boxX, boxY, boxW, boxH, 12); ctx.fill();
+      ctx.strokeStyle = bonusMelody.completed ? '#4ac060' : '#ffeb60';
+      ctx.lineWidth = 2;
+      roundRect(boxX, boxY, boxW, boxH, 12); ctx.stroke();
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffeb60';
+      ctx.fillText(
+        bonusMelody.completed
+          ? `✅ Мелодия «${bonusMelody.name}» сыграна!`
+          : `🎼 Сыграй мелодию «${bonusMelody.name}»`,
+        W / 2, boxY + 20
+      );
+      const noteSpacing = Math.min(70, (boxW - 40) / bonusMelody.notes.length);
+      const startX = W / 2 - (bonusMelody.notes.length - 1) * noteSpacing / 2;
+      const noteY = boxY + 55;
+      for (let i = 0; i < bonusMelody.notes.length; i++) {
+        const nx = startX + i * noteSpacing;
+        const played = i < bonusMelody.progress;
+        const isCurrent = i === bonusMelody.progress && !bonusMelody.completed;
+        ctx.beginPath();
+        ctx.arc(nx, noteY, 18, 0, 6.283);
+        ctx.fillStyle = played ? '#4ac060' : (isCurrent ? '#ffeb60' : 'rgba(255,255,255,0.15)');
+        ctx.fill();
+        if (isCurrent) {
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(nx, noteY, 22 + Math.sin(performance.now() / 200) * 2, 0, 6.283);
+          ctx.stroke();
+        }
+        ctx.fillStyle = played || isCurrent ? '#000' : '#fff';
+        ctx.font = 'bold 12px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bonusMelody.notes[i], nx, noteY + 1);
+      }
+      ctx.textBaseline = 'alphabetic';
+      if (!bonusMelody.completed) {
+        ctx.fillStyle = '#fff';
+        ctx.font = '12px Arial';
+        ctx.fillText(`${bonusMelody.progress} / ${bonusMelody.notes.length}`, W / 2, boxY + boxH - 6);
+      }
+    }
+
+    if (bonusMelody && !bonusMelody.completed) {
+      const targetIdx = bonusMelody.targetIndices[bonusMelody.progress];
+      if (targetIdx >= 0) {
+        const tx = targetIdx * pw.keyW + pw.keyW / 2;
+        const ty = pw.pianoY - 50 + Math.sin(performance.now() / 200) * 8;
+        ctx.save();
+        ctx.fillStyle = '#ffeb60';
+        ctx.shadowColor = '#ffeb60';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty + 20);
+        ctx.lineTo(tx - 12, ty);
+        ctx.lineTo(tx + 12, ty);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        const x = targetIdx * pw.keyW;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 235, 96, 0.35)';
+        ctx.fillRect(x + 1, pw.pianoY, pw.keyW - 2, pw.keyH);
+        ctx.strokeStyle = '#ffeb60';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1, pw.pianoY, pw.keyW - 2, pw.keyH);
+        ctx.restore();
+      }
+    }
+
+    const { keys: KEYS, keyW, keyH, pianoY, blackAbove } = pw;
+    for (let i = 0; i < KEYS.length; i++) {
+      const x = i * keyW;
+      ctx.fillStyle = '#f5f5f0';
+      ctx.fillRect(x + 1, pianoY, keyW - 2, keyH);
+      ctx.strokeStyle = '#a0a0a0';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 1, pianoY, keyW - 2, keyH);
+      if (pw._lastKeyPlayed === i && performance.now() - pw._lastKeyPlayedTime < 400) {
+        const alpha = 1 - (performance.now() - pw._lastKeyPlayedTime) / 400;
+        ctx.fillStyle = `rgba(120, 255, 255, ${alpha * 0.6})`;
+        ctx.fillRect(x + 1, pianoY, keyW - 2, keyH);
+      }
+      ctx.fillStyle = '#666';
+      ctx.font = '10px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(KEYS[i].note, x + keyW / 2, pianoY + keyH - 8);
+    }
+    for (let i = 0; i < KEYS.length; i++) {
+      if (!blackAbove[KEYS[i].note]) continue;
+      const x = (i + 1) * keyW - keyW * 0.3;
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(x, pianoY, keyW * 0.6, keyH * 0.6);
+      ctx.strokeStyle = '#000';
+      ctx.strokeRect(x, pianoY, keyW * 0.6, keyH * 0.6);
+    }
+
+    if (bonusMelody && bonusMelody.wrongFlash > 0) {
+      ctx.save();
+      ctx.globalAlpha = bonusMelody.wrongFlash;
+      ctx.fillStyle = 'rgba(255, 60, 60, 0.4)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    const skin = currentSkin();
+    skin.draw(ctx, pw.artem.x, pw.artem.y, pw.artem.w, pw.artem.h);
+
+    ctx.save();
+    ctx.font = '13px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText('Прыгай на подсвеченную клавишу · Тап = прыжок', W / 2, H - 6);
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(232,80,138,0.85)';
+    roundRect(W - 100, 20, 90, 36, 8); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 15px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Выйти', W - 55, 43);
+    ctx.restore();
+  }  function update(dt) {
+    if (state === 'piano') { updatePianoWorld(dt); return; }
+    if (state !== 'playing') return;
+    elapsed = (performance.now() - startTime) / 1000;
+    if (invuln > 0) invuln -= dt;
+    if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) msg = null; }
+    if (jumpTimer > 0) jumpTimer -= dt;
+    if (speedBoostTimer > 0) { speedBoostTimer -= dt; if (speedBoostTimer <= 0) speedBoostTimer = 0; }
+    if (irinaSlowTimer > 0) { irinaSlowTimer -= dt; if (irinaSlowTimer <= 0) irinaSlowTimer = 0; }
+    if (pianoCooldown > 0) pianoCooldown -= dt;
+    if (carSlowTimer > 0) { carSlowTimer -= dt; if (carSlowTimer <= 0) carSlowTimer = 0; }
+
+    let dx = 0, dy = 0;
+    if (keys['ArrowLeft'] || keys['a'] || keys['A']) dx -= 1;
+    if (keys['ArrowRight'] || keys['d'] || keys['D']) dx += 1;
+    if (keys['ArrowUp'] || keys['w'] || keys['W']) dy -= 1;
+    if (keys['ArrowDown'] || keys['s'] || keys['S']) dy += 1;
+    if (dx === 0 && dy === 0 && pointerActive && target) {
+      const acx = artem.x + artem.w / 2, acy = artem.y + artem.h / 2;
+      const tdx = target.x - acx, tdy = target.y - acy;
+      const dist = Math.hypot(tdx, tdy);
+      if (dist > TOUCH_DEADZONE) { dx = tdx / dist; dy = tdy / dist; }
+    }
+    const len = Math.hypot(dx, dy);
+    if (len > 0) {
+      dx /= len; dy /= len;
+      if (dx > 0.1) artem.dir = 1;
+      else if (dx < -0.1) artem.dir = -1;
+    }
+    const baseSpeed = ARTEM_SPEED * (speedBoostTimer > 0 ? SPEED_BOOST_MULT : 1);
+    const gravityMultiplier = (level().special && level().special.space) ? 1.15 : 1;
+    moveEntity(artem, dx * baseSpeed * dt * gravityMultiplier, dy * baseSpeed * dt * gravityMultiplier, jumpTimer > 0);
+
+    updateIrina(dt);
+
+    const carSpeedMult = carSlowTimer > 0 ? 0.3 : 1;
+    for (const c of movingCars) {
+      c.x += c.dir * c.speed * carSpeedMult * dt;
+      if (c.dir > 0 && c.x > W) c.x = -c.w;
+      if (c.dir < 0 && c.x + c.w < 0) c.x = W;
+      if (invuln <= 0 && rectRect(artem, c)) loseLife('Машина! 🚗');
+    }
+
+    if (carSlowItem && !carSlowItem.collected) {
+      const bob = Math.sin(performance.now() / 400 + carSlowItem.phase) * 4;
+      if (circleRect(carSlowItem.x, carSlowItem.y + bob, carSlowItem.r + 16, artem)) {
+        carSlowItem.collected = true;
+        carSlowTimer = 10;
+        irinaSlowTimer = 10;
+        msg = '🐢 Черепаха! Ирина и машины замедлены на 10 сек!';
+        msgTimer = 2.5;
+        playCollectSound();
+        vibrate(50);
+      }
+    }
+
+    if (level().special && level().special.piano) {
+      const piano = decor.find(d => d.type === 'piano');
+      if (piano) {
+        const acx = artem.x + artem.w / 2, acy = artem.y + artem.h / 2;
+        const pcx = piano.x + piano.w / 2, pcy = piano.y + piano.h / 2;
+        const near = Math.hypot(acx - pcx, acy - pcy) < 120 + piano.w / 2;
+        pianoHintEl.style.display = (near && state === 'playing') ? 'block' : 'none';
+        if (near && pianoCooldown <= 0) { playPianoNote(); pianoCooldown = PIANO_COOLDOWN; }
+      }
+    } else {
+      pianoHintEl.style.display = 'none';
+    }
+
+    for (const f of bonusFlowers) {
+      if (f.collected) continue;
+      const bob = Math.sin(performance.now() / 400 + f.phase) * 3;
+      if (circleRect(f.x, f.y + bob, f.r + 14, artem)) {
+        f.collected = true;
+        speedBoostTimer = SPEED_BOOST_DURATION;
+        msg = '⚡ Цветок ускорения! +50% скорости на 5 сек';
+        msgTimer = 1.8;
+        playCollectSound();
+      }
+    }
+
+    for (const h of hearts) {
+      if (h.collected) continue;
+      const bob = Math.sin(performance.now() / 400 + h.phase) * 3;
+      if (circleRect(h.x, h.y + bob, h.r + 14, artem)) {
+        h.collected = true;
+        score++;
+        progress.totalHearts++;
+        saveProgress();
+        irinaSpeed += level().irinaPerHeart;
+        if (isMoneyChapter()) {
+          playCoinSound();
+          msg = `💰 Монета! Ирина ускоряется +${level().irinaPerHeart}`;
+        } else {
+          playCollectSound();
+          msg = `Ирина ускоряется! +${level().irinaPerHeart}`;
+        }
+        msgTimer = 1.2;
+        updateHUD();
+      }
+    }
+
+    if (invuln <= 0 && rectRect(artem, irina)) loseLife('Ой! Ирина почти поймала!');
+
+    if (score >= level().hearts) {
+      state = 'win';
+      playWinSound();
+      const prevBest = progress.completed[levelIndex] && progress.completed[levelIndex].best;
+      const newBest = prevBest ? Math.min(prevBest, elapsed) : elapsed;
+      progress.completed[levelIndex] = { best: newBest };
+      if (levelIndex + 1 > progress.current && levelIndex + 1 < LEVELS.length) progress.current = levelIndex + 1;
+      saveProgress();
+      if (levelIndex < LEVELS.length - 1) {
+        const nextIdx = levelIndex + 1;
+        const nextChapter = LEVELS[nextIdx].chapter;
+        const isChapterStart = nextChapter !== level().chapter;
+        const chapterSeen = !!progress.seenChapters[nextChapter];
+        if (isChapterStart && !chapterSeen) {
+          progress.seenChapters[nextChapter] = true;
+          saveProgress();
+          showStory(CHAPTERS[nextChapter].title, CHAPTERS[nextChapter].intro, () => startLevel(nextIdx));
+        } else {
+          showOverlay(`🏆 Уровень ${levelIndex + 1} пройден!`,
+            `Следующий: ${LEVELS[nextIdx].name}`,
+            `Время: ${elapsed.toFixed(1)} с`,
+            'Дальше →', () => startLevel(nextIdx));
+        }
+      } else {
+        showOverlay('🎉 Победа! Артем сбежал!',
+          'Все главы и уровни пройдены!', 'Ты настоящий мастер побега 💨',
+          'Играть с начала', () => { progress.seenChapters = {}; saveProgress(); requestLevel(0); });
+      }
+    }
+    updateHUD();
+  }
+
+  function loseLife(reason) {
+    lives--;
+    invuln = 2;
+    vibrate(100);
+    playHitSound();
+    const dxA = (artem.x + artem.w / 2) - (irina.x + irina.w / 2);
+    const dyA = (artem.y + artem.h / 2) - (irina.y + irina.h / 2);
+    const d = Math.hypot(dxA, dyA) || 1;
+    artem.x = clamp(artem.x + (dxA / d) * 120, 0, W - artem.w);
+    artem.y = clamp(artem.y + (dyA / d) * 120, 0, H - artem.h);
+    msg = reason; msgTimer = 1.5;
+    updateHUD();
+    if (lives <= 0) {
+      state = 'lose';
+      showOverlay('💔 Ирина догнала Артема',
+        `Уровень ${levelIndex + 1} — ${level().name}`,
+        `Собрано: ${score} / ${level().hearts}. Попробуй ещё раз!`,
+        'Переиграть уровень', () => startLevel(levelIndex));
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    if (w < 2 * r) r = w / 2;
+    if (h < 2 * r) r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawRoom() {
+    const cfg = level();
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, cfg.floorColor1);
+    g.addColorStop(1, cfg.floorColor2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    if (cfg.special && cfg.special.space) {
+      const t = performance.now() / 600;
+      for (const s of spaceStars) {
+        const alpha = 0.4 + 0.6 * Math.abs(Math.sin(t + s.tw));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (cfg.special && cfg.special.beach) {
+      ctx.fillStyle = '#a0d0e0'; ctx.fillRect(0, 0, W, H * 0.3);
+      ctx.fillStyle = '#3a7aa0'; ctx.fillRect(0, H * 0.3, W, H * 0.3);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 5; i++) {
+        const y = H * 0.3 + i * 20 + Math.sin(performance.now() / 500 + i) * 5;
+        ctx.beginPath();
+        for (let x = 0; x < W; x += 10) {
+          const yy = y + Math.sin(x / 30 + performance.now() / 300) * 3;
+          if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e8d0a0'; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    } else {
+      ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+      ctx.lineWidth = 1;
+      for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    }
+    for (const d of decor) drawDecor(d);
+    for (const c of movingCars) drawCar(c);
+  }
+
+  function drawCar(c) {
+    const { x, y, w, h, color, dir } = c;
+    ctx.save();
+    if (dir < 0) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.translate(-x, -y); }
+    ctx.fillStyle = color;
+    roundRect(x, y + h * 0.3, w, h * 0.5, 6); ctx.fill();
+    ctx.fillStyle = '#a0d0ff';
+    roundRect(x + w * 0.25, y, w * 0.5, h * 0.4, 4); ctx.fill();
+    ctx.fillStyle = '#78b8e8';
+    ctx.fillRect(x + w * 0.3, y + h * 0.05, w * 0.18, h * 0.3);
+    ctx.fillRect(x + w * 0.52, y + h * 0.05, w * 0.18, h * 0.3);
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(x + w * 0.22, y + h * 0.85, h * 0.18, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + w * 0.78, y + h * 0.85, h * 0.18, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#ffe060';
+    ctx.beginPath(); ctx.arc(x + w * 0.95, y + h * 0.5, 2.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#ff4040';
+    ctx.beginPath(); ctx.arc(x + w * 0.05, y + h * 0.5, 2.5, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHeart(h, t) {
+    if (h.collected) return;
+    const bob = Math.sin(t + h.phase) * 3;
+    ctx.save();
+    ctx.translate(h.x, h.y + bob);
+    if (isMoneyChapter()) {
+      const s = h.r;
+      ctx.shadowColor = '#ffd93d';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#ffd93d';
+      ctx.beginPath(); ctx.arc(0, 0, s, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#ffe680';
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.8, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = '#c0a020';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.85, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = '#a07a10';
+      ctx.font = 'bold ' + Math.floor(s * 1.3) + 'px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('₽', 0, 1);
+    } else {
+      ctx.fillStyle = '#ffe14d';
+      ctx.shadowColor = '#ffc800';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      const s = h.r;
+      ctx.moveTo(0, s * 0.4);
+      ctx.bezierCurveTo(s * 0.4, -s * 0.3, s * 1.1, s * 0.3, 0, s);
+      ctx.bezierCurveTo(-s * 1.1, s * 0.3, -s * 0.4, -s * 0.3, 0, s * 0.4);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBonusFlowers(t) {
+    for (const f of bonusFlowers) {
+      if (f.collected) continue;
+      const bob = Math.sin(t + f.phase) * 3;
+      ctx.save();
+      ctx.translate(f.x, f.y + bob);
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#ffeb60';
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ff6b9d';
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * 6.283;
+        ctx.beginPath();
+        ctx.arc(Math.cos(ang) * 8, Math.sin(ang) * 8, 6, 0, 6.283);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffd93d';
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawCarSlowItem(t) {
+    if (!carSlowItem || carSlowItem.collected) return;
+    const bob = Math.sin(t + carSlowItem.phase) * 4;
+    ctx.save();
+    ctx.translate(carSlowItem.x, carSlowItem.y + bob);
+    ctx.globalAlpha = 0.4;
+    ctx.fillStyle = '#78ffff';
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, 6.283); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#40a060';
+    ctx.beginPath(); ctx.arc(0, 0, 18, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🐢', 0, 2);
+    ctx.restore();
+  }
+
+  function drawTargetMarker() {
+    if (!pointerActive || !target) return;
+    const t = performance.now() / 300;
+    const pulse = 1 + Math.sin(t) * 0.15;
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = '#78ffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(target.x, target.y, 18 * pulse, 0, 6.283); ctx.stroke();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = '#78ffff';
+    ctx.beginPath(); ctx.arc(target.x, target.y, 4, 0, 6.283); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawArtem(t) {
+    const x = artem.x, y = artem.y, w = artem.w, h = artem.h;
+    const cx = x + w / 2;
+    if (speedBoostTimer > 0) {
+      ctx.save(); ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#ffe060';
+      ctx.beginPath(); ctx.arc(cx, y + h / 2, 40, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+    if (jumpTimer > 0) {
+      ctx.save(); ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#78ffff';
+      ctx.beginPath(); ctx.arc(cx, y + h / 2, 36, 0, 6.283); ctx.fill();
+      ctx.restore();
+    }
+    const jumpOffset = jumpTimer > 0 ? -Math.sin((1 - jumpTimer / JUMP_DURATION) * Math.PI) * JUMP_HEIGHT : 0;
+    ctx.save();
+    if (invuln > 0 && Math.floor(invuln * 10) % 2 === 0) ctx.globalAlpha = 0.4;
+    ctx.translate(0, jumpOffset);
+    const skin = currentSkin();
+    skin.draw(ctx, x, y, w, h);
+    ctx.restore();
+  }
+
+  function drawIrina(t) {
+    const x = irina.x, y = irina.y, w = irina.w, h = irina.h;
+    const cx = x + w / 2;
+    const bob = Math.sin(t * 10) * 2;
+    ctx.save();
+    if (dashTimer > 0) {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#ff5090';
+      ctx.beginPath(); ctx.arc(cx, y + h / 2, 42, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (irinaSlowTimer > 0) {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = (level().special && level().special.cars && carSlowTimer > 0) ? '#a0ffa0' : '#78ffff';
+      ctx.beginPath(); ctx.arc(cx, y + h / 2, 38, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = '#8a2a4a';
+    ctx.fillRect(cx - 8, y + h - 14, 6, 14);
+    ctx.fillRect(cx + 2, y + h - 14, 6, 14);
+    ctx.fillStyle = '#e8508a';
+    roundRect(x + 2, y + 18 + bob, w - 4, h - 30, 6); ctx.fill();
+    ctx.fillStyle = '#ffe0c0';
+    ctx.fillRect(x - 4, y + 24 + bob, 6, 18);
+    ctx.fillRect(x + w - 2, y + 24 + bob, 6, 18);
+    ctx.fillStyle = '#ffe0c0';
+    ctx.beginPath(); ctx.arc(cx, y + 12 + bob, 11, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#c9a66b';
+    ctx.beginPath(); ctx.arc(cx, y + 9 + bob, 11, Math.PI, 0); ctx.fill();
+    ctx.fillRect(cx - 11, y + 6 + bob, 22, 5);
+    ctx.fillStyle = '#b89058';
+    roundRect(cx - 13, y + 8 + bob, 7, 30, 3); ctx.fill();
+    roundRect(cx + 6, y + 8 + bob, 7, 30, 3); ctx.fill();
+    ctx.fillStyle = '#a0784a';
+    ctx.beginPath(); ctx.arc(cx - 9, y + 38 + bob, 3.5, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 9, y + 38 + bob, 3.5, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath(); ctx.arc(cx - 4, y + 12 + bob, 1.8, 0, 6.283); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 4, y + 12 + bob, 1.8, 0, 6.283); ctx.fill();
+    ctx.strokeStyle = '#8a5a3a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 7, y + 8 + bob); ctx.lineTo(cx - 2, y + 9 + bob);
+    ctx.moveTo(cx + 2, y + 9 + bob); ctx.lineTo(cx + 7, y + 8 + bob);
+    ctx.stroke();
+    ctx.restore();
+  }  function drawSkinClassic(c, x, y, w, h) {
+    c.fillStyle = '#2a2a3a';
+    c.fillRect(x + w / 2 - 8, y + h - 12, 6, 12);
+    c.fillRect(x + w / 2 + 2, y + h - 12, 6, 12);
+    c.fillStyle = '#3a6ea5';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(x + 2, y + 18, w - 4, h - 30, 6);
+    else c.rect(x + 2, y + 18, w - 4, h - 30);
+    c.fill();
+    c.fillStyle = '#ffd9a8';
+    c.fillRect(x - 3, y + 24, 6, 18);
+    c.fillRect(x + w - 3, y + 24, 6, 18);
+    c.fillStyle = '#ffd9a8';
+    c.beginPath(); c.arc(x + w / 2, y + 12, 11, 0, 6.283); c.fill();
+    c.fillStyle = '#a0784a';
+    c.beginPath(); c.arc(x + w / 2, y + 9, 11, Math.PI, 0); c.fill();
+    c.fillRect(x + w / 2 - 11, y + 6, 22, 5);
+    c.fillStyle = '#1a1a1a';
+    c.beginPath(); c.arc(x + w / 2 - 4, y + 12, 1.8, 0, 6.283); c.fill();
+    c.beginPath(); c.arc(x + w / 2 + 4, y + 12, 1.8, 0, 6.283); c.fill();
+  }
+  function drawSkinGentleman(c, x, y, w, h) {
+    drawSkinClassic(c, x, y, w, h);
+    c.fillStyle = '#1a1a1a';
+    c.fillRect(x + 2, y + 18, 6, h - 30);
+    c.fillRect(x + w - 8, y + 18, 6, h - 30);
+    c.fillStyle = '#e8508a';
+    c.beginPath();
+    c.moveTo(x + w / 2, y + 20); c.lineTo(x + w / 2 - 6, y + 17); c.lineTo(x + w / 2 - 6, y + 23); c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(x + w / 2, y + 20); c.lineTo(x + w / 2 + 6, y + 17); c.lineTo(x + w / 2 + 6, y + 23); c.closePath(); c.fill();
+    c.fillStyle = '#0a0a0a';
+    c.fillRect(x + w / 2 - 10, y - 8, 20, 4);
+    c.fillRect(x + w / 2 - 7, y - 20, 14, 14);
+  }
+  function drawSkinSchoolboy(c, x, y, w, h) {
+    drawSkinClassic(c, x, y, w, h);
+    c.fillStyle = '#f0f0f0'; c.fillRect(x + 2, y + 18, w - 4, h - 30);
+    c.fillStyle = '#c04040';
+    c.beginPath();
+    c.moveTo(x + w / 2, y + 20); c.lineTo(x + w / 2 - 4, y + 26);
+    c.lineTo(x + w / 2, y + 42); c.lineTo(x + w / 2 + 4, y + 26);
+    c.closePath(); c.fill();
+    c.fillStyle = '#4080c0'; c.fillRect(x - 5, y + 22, 8, 20);
+  }
+  function drawSkinCosmonaut(c, x, y, w, h) {
+    drawSkinClassic(c, x, y, w, h);
+    c.fillStyle = '#e0e0f0'; c.fillRect(x + 2, y + 18, w - 4, h - 30);
+    c.fillStyle = '#c0d0f0'; c.beginPath(); c.arc(x + w / 2, y + 12, 14, 0, 6.283); c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.6)';
+    c.beginPath(); c.arc(x + w / 2 - 4, y + 8, 4, 0, 6.283); c.fill();
+    c.fillStyle = '#1a1a1a';
+    c.beginPath(); c.arc(x + w / 2 - 4, y + 13, 1.5, 0, 6.283); c.fill();
+    c.beginPath(); c.arc(x + w / 2 + 4, y + 13, 1.5, 0, 6.283); c.fill();
+    c.fillStyle = '#e8508a'; c.beginPath(); c.arc(x + w / 2, y + 30, 3, 0, 6.283); c.fill();
+  }
+  function drawSkinNinja(c, x, y, w, h) {
+    c.fillStyle = '#0a0a0a';
+    c.fillRect(x + w / 2 - 8, y + h - 12, 6, 12);
+    c.fillRect(x + w / 2 + 2, y + h - 12, 6, 12);
+    c.fillStyle = '#1a1a1a';
+    c.fillRect(x + 2, y + 18, w - 4, h - 30);
+    c.fillRect(x - 3, y + 24, 6, 18); c.fillRect(x + w - 3, y + 24, 6, 18);
+    c.beginPath(); c.arc(x + w / 2, y + 12, 11, 0, 6.283); c.fill();
+    c.fillStyle = '#ffd9a8'; c.fillRect(x + w / 2 - 8, y + 9, 16, 5);
+    c.fillStyle = '#1a1a1a';
+    c.beginPath(); c.arc(x + w / 2 - 3, y + 11.5, 1.5, 0, 6.283); c.fill();
+    c.beginPath(); c.arc(x + w / 2 + 3, y + 11.5, 1.5, 0, 6.283); c.fill();
+    c.fillStyle = '#c04040'; c.fillRect(x + w / 2 - 11, y + 4, 22, 3);
+  }
+  function drawSkinKing(c, x, y, w, h) {
+    drawSkinClassic(c, x, y, w, h);
+    c.fillStyle = '#8a1a4a'; c.fillRect(x - 4, y + 18, w + 8, h - 30);
+    c.fillStyle = '#f0e8e0'; c.fillRect(x - 4, y + 18, w + 8, 4);
+    c.fillStyle = '#ffd93d';
+    c.beginPath();
+    c.moveTo(x + w / 2 - 10, y + 2); c.lineTo(x + w / 2 - 10, y - 8);
+    c.lineTo(x + w / 2 - 5, y - 4); c.lineTo(x + w / 2, y - 10);
+    c.lineTo(x + w / 2 + 5, y - 4); c.lineTo(x + w / 2 + 10, y - 8);
+    c.lineTo(x + w / 2 + 10, y + 2); c.closePath(); c.fill();
+    c.fillStyle = '#e8508a'; c.beginPath(); c.arc(x + w / 2, y - 4, 1.5, 0, 6.283); c.fill();
+  }
+
+  function drawDecor(d) {
+    const { x, y, w, h, type } = d;
+    if (type === 'couch') {
+      ctx.fillStyle = '#5a3a5a'; roundRect(x, y, w, h, 8); ctx.fill();
+      ctx.fillStyle = '#7a4a7a'; roundRect(x + 4, y + h * 0.3, w - 8, h * 0.7, 6); ctx.fill();
+      ctx.fillStyle = '#a060a0';
+      roundRect(x + 6, y + h * 0.35, w * 0.3, h * 0.4, 5); ctx.fill();
+      roundRect(x + w * 0.62, y + h * 0.35, w * 0.3, h * 0.4, 5); ctx.fill();
+    } else if (type === 'tv') {
+      ctx.fillStyle = '#3a2a1a'; roundRect(x, y + h * 0.6, w, h * 0.4, 4); ctx.fill();
+      ctx.fillStyle = '#1a1a1a'; roundRect(x + 4, y, w - 8, h * 0.65, 4); ctx.fill();
+      ctx.fillStyle = '#3a5a8a'; roundRect(x + 8, y + 4, w - 16, h * 0.55, 3); ctx.fill();
+    } else if (type === 'table') {
+      ctx.fillStyle = '#6a4a2a'; roundRect(x, y, w, h * 0.5, 4); ctx.fill();
+      ctx.fillStyle = '#4a2a1a';
+      ctx.fillRect(x + 4, y + h * 0.5, 4, h * 0.5); ctx.fillRect(x + w - 8, y + h * 0.5, 4, h * 0.5);
+    } else if (type === 'island') {
+      ctx.fillStyle = '#8a6a3a'; roundRect(x, y, w, h, 6); ctx.fill();
+      ctx.fillStyle = '#d0c0a0'; roundRect(x + 2, y, w - 4, h * 0.35, 4); ctx.fill();
+    } else if (type === 'fridge') {
+      ctx.fillStyle = '#d8d8e0'; roundRect(x, y, w, h, 6); ctx.fill();
+      ctx.strokeStyle = '#808090'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + 3, y + h * 0.45); ctx.lineTo(x + w - 3, y + h * 0.45); ctx.stroke();
+      ctx.fillStyle = '#606070';
+      ctx.fillRect(x + w * 0.15, y + h * 0.3, 3, h * 0.1);
+      ctx.fillRect(x + w * 0.15, y + h * 0.55, 3, h * 0.2);
+    } else if (type === 'cabinet') {
+      ctx.fillStyle = '#a07a4a'; roundRect(x, y, w, h, 4); ctx.fill();
+      const doors = 4, dw = w / doors;
+      for (let i = 0; i < doors; i++) {
+        ctx.strokeStyle = '#704a2a'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + i * dw + 2, y + 2, dw - 4, h - 4);
+      }
+    } else if (type === 'stove') {
+      ctx.fillStyle = '#c0c0c8'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.fillStyle = '#1a1a1a'; roundRect(x + 4, y + h * 0.5, w - 8, h * 0.45, 3); ctx.fill();
+    } else if (type === 'bed') {
+      ctx.fillStyle = '#5a3a2a'; roundRect(x, y, w, h, 6); ctx.fill();
+      ctx.fillStyle = '#8a4a6a'; roundRect(x + 3, y + h * 0.3, w - 6, h * 0.7, 5); ctx.fill();
+      ctx.fillStyle = '#f0e8e0'; roundRect(x + 6, y + h * 0.08, w * 0.6, h * 0.25, 5); ctx.fill();
+    } else if (type === 'wardrobe') {
+      ctx.fillStyle = '#6a4a2a'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.strokeStyle = '#4a2a0a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w / 2, y + 2); ctx.lineTo(x + w / 2, y + h - 2); ctx.stroke();
+    } else if (type === 'dresser') {
+      ctx.fillStyle = '#7a5a3a'; roundRect(x, y, w, h, 4); ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = '#4a2a1a'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 3, y + (h / 3) * i + 2, w - 6, h / 3 - 4);
+      }
+    } else if (type === 'chair') {
+      ctx.fillStyle = '#6a4a2a'; roundRect(x + 4, y + h * 0.4, w - 8, h * 0.3, 4); ctx.fill();
+      ctx.fillStyle = '#4a2a1a'; roundRect(x + 4, y, w - 8, h * 0.4, 3); ctx.fill();
+    } else if (type === 'shelf') {
+      ctx.fillStyle = '#5a4a3a'; roundRect(x, y, w, h, 3); ctx.fill();
+      for (let i = 1; i < 4; i++) {
+        ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x + 2, y + (h / 4) * i); ctx.lineTo(x + w - 2, y + (h / 4) * i); ctx.stroke();
+      }
+    } else if (type === 'plant') {
+      ctx.fillStyle = '#a05040'; roundRect(x + w * 0.25, y + h * 0.6, w * 0.5, h * 0.4, 4); ctx.fill();
+      ctx.fillStyle = '#3a8a4a';
+      ctx.beginPath(); ctx.ellipse(x + w / 2, y + h * 0.35, w * 0.35, h * 0.3, 0, 0, 6.283); ctx.fill();
+    } else if (type === 'rug') {
+      ctx.fillStyle = 'rgba(200, 120, 80, 0.45)'; roundRect(x, y, w, h, 12); ctx.fill();
+    } else if (type === 'piano') {
+      ctx.fillStyle = '#0e0e0e';
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x + w * 0.75, y);
+      ctx.quadraticCurveTo(x + w, y + h * 0.2, x + w, y + h * 0.65);
+      ctx.quadraticCurveTo(x + w, y + h, x + w * 0.7, y + h);
+      ctx.lineTo(x, y + h); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f5f5f0'; ctx.fillRect(x + w * 0.05, y + h - 10, w * 0.9, 7);
+      ctx.fillStyle = '#000';
+      for (let i = 0; i < 10; i++) ctx.fillRect(x + w * 0.07 + i * (w * 0.08), y + h - 10, 3, 4);
+      if (pianoCooldown > 0.5) {
+        ctx.fillStyle = 'rgba(255,255,150,0.4)';
+        ctx.beginPath(); ctx.arc(x + w * 0.5, y + h * 0.5, 30, 0, 6.283); ctx.fill();
+      }
+    } else if (type === 'fence') {
+      ctx.fillStyle = '#a0784a';
+      if (w > h) {
+        ctx.fillRect(x, y + h * 0.3, w, h * 0.6);
+        ctx.fillStyle = '#8a5f3a';
+        for (let i = 0; i < w; i += 20) ctx.fillRect(x + i, y, 4, h);
+      } else {
+        ctx.fillRect(x + w * 0.3, y, w * 0.6, h);
+        ctx.fillStyle = '#8a5f3a';
+        for (let i = 0; i < h; i += 20) ctx.fillRect(x, y + i, w, 4);
+      }
+    } else if (type === 'shed') {
+      ctx.fillStyle = '#8a5f3a'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.fillStyle = '#5a3a20';
+      ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + w / 2, y - h * 0.4); ctx.lineTo(x + w + 4, y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4a2a1a'; ctx.fillRect(x + w * 0.35, y + h * 0.4, w * 0.3, h * 0.6);
+    } else if (type === 'bench') {
+      ctx.fillStyle = '#a0704a'; roundRect(x, y + h * 0.4, w, h * 0.3, 3); ctx.fill();
+      ctx.fillStyle = '#8a5f3a'; roundRect(x, y, w, h * 0.3, 3); ctx.fill();
+      ctx.fillStyle = '#4a2a1a';
+      ctx.fillRect(x + 4, y + h * 0.7, 4, h * 0.3); ctx.fillRect(x + w - 8, y + h * 0.7, 4, h * 0.3);
+    } else if (type === 'bush') {
+      ctx.fillStyle = '#2a6a3a'; ctx.beginPath(); ctx.ellipse(x + w / 2, y + h / 2, w * 0.5, h * 0.5, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#3a8a4a';
+      ctx.beginPath(); ctx.ellipse(x + w * 0.35, y + h * 0.4, w * 0.3, h * 0.3, 0, 0, 6.283); ctx.fill();
+    } else if (type === 'flower') {
+      ctx.strokeStyle = '#2a6a3a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w / 2, y + h); ctx.lineTo(x + w / 2, y + h * 0.4); ctx.stroke();
+      ctx.fillStyle = '#ff6b9d';
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * 6.283;
+        ctx.beginPath(); ctx.arc(x + w / 2 + Math.cos(ang) * w * 0.25, y + h * 0.35 + Math.sin(ang) * h * 0.2, w * 0.18, 0, 6.283); ctx.fill();
+      }
+      ctx.fillStyle = '#ffd93d'; ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.35, w * 0.12, 0, 6.283); ctx.fill();
+    } else if (type === 'desk') {
+      ctx.fillStyle = '#c0a070'; roundRect(x, y, w, h * 0.4, 3); ctx.fill();
+      ctx.fillStyle = '#6a4a2a';
+      ctx.fillRect(x + 3, y + h * 0.4, 3, h * 0.6); ctx.fillRect(x + w - 6, y + h * 0.4, 3, h * 0.6);
+      ctx.fillStyle = '#f0f0f0'; ctx.fillRect(x + w * 0.1, y + h * 0.1, w * 0.15, h * 0.15);
+    } else if (type === 'teacherDesk') {
+      ctx.fillStyle = '#8a5f3a'; roundRect(x, y, w, h * 0.5, 4); ctx.fill();
+      ctx.fillStyle = '#4a2a1a';
+      ctx.fillRect(x + 4, y + h * 0.5, 4, h * 0.5); ctx.fillRect(x + w - 8, y + h * 0.5, 4, h * 0.5);
+      ctx.fillStyle = '#3a8ac0'; ctx.beginPath(); ctx.arc(x + w * 0.75, y + h * 0.15, 6, 0, 6.283); ctx.fill();
+    } else if (type === 'blackboard') {
+      ctx.fillStyle = '#5a3a1a'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.fillStyle = '#1a3a2a'; roundRect(x + 4, y + 4, w - 8, h - 8, 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 20, y + h * 0.4); ctx.lineTo(x + 40, y + h * 0.6);
+      ctx.moveTo(x + 60, y + h * 0.3); ctx.lineTo(x + 90, y + h * 0.7);
+      ctx.stroke();
+    } else if (type === 'bookshelf') {
+      ctx.fillStyle = '#5a3a1a'; roundRect(x, y, w, h, 3); ctx.fill();
+      for (let i = 1; i < 5; i++) {
+        ctx.strokeStyle = '#3a1a0a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x + 2, y + (h / 5) * i); ctx.lineTo(x + w - 2, y + (h / 5) * i); ctx.stroke();
+      }
+    } else if (type === 'building') {
+      ctx.fillStyle = '#6a6a7a'; roundRect(x, y, w, h, 3); ctx.fill();
+      ctx.fillStyle = '#4a4a5a';
+      ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + w / 2, y - h * 0.3); ctx.lineTo(x + w + 4, y); ctx.closePath(); ctx.fill();
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = (r === 0 && c === 1) ? '#ffe060' : '#a0d0ff';
+        ctx.fillRect(x + w * 0.1 + c * w * 0.3, y + h * 0.15 + r * h * 0.35, w * 0.18, h * 0.2);
+      }
+    } else if (type === 'tree') {
+      ctx.fillStyle = '#5a3a1a'; ctx.fillRect(x + w * 0.4, y + h * 0.5, w * 0.2, h * 0.5);
+      ctx.fillStyle = '#2a7a3a'; ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.35, w * 0.6, 0, 6.283); ctx.fill();
+      ctx.fillStyle = '#3a9a4a'; ctx.beginPath(); ctx.arc(x + w * 0.35, y + h * 0.3, w * 0.4, 0, 6.283); ctx.fill();
+    } else if (type === 'lamp') {
+      ctx.fillStyle = '#3a3a3a'; ctx.fillRect(x + w * 0.4, y + h * 0.2, w * 0.2, h * 0.8);
+      ctx.fillStyle = '#ffe060'; ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.15, w * 0.6, 0, 6.283); ctx.fill();
+    } else if (type === 'road') {
+      ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#ffe060';
+      for (let i = 0; i < w; i += 40) ctx.fillRect(x + i, y + h * 0.4, 20, h * 0.2);
+    } else if (type === 'planet') {
+      const g2 = ctx.createRadialGradient(x + w * 0.3, y + h * 0.3, 2, x + w / 2, y + h / 2, w * 0.6);
+      g2.addColorStop(0, '#e8a040'); g2.addColorStop(1, '#a04020');
+      ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, w * 0.5, 0, 6.283); ctx.fill();
+    } else if (type === 'asteroid') {
+      ctx.fillStyle = '#5a5a6a'; ctx.beginPath(); ctx.arc(x + w / 2, y + h / 2, w * 0.45, 0, 6.283); ctx.fill();
+    } else if (type === 'stage') {
+      ctx.fillStyle = '#5a3a2a'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.fillStyle = '#8a5a3a'; roundRect(x + 4, y + 4, w - 8, h - 8, 3); ctx.fill();
+    } else if (type === 'column') {
+      ctx.fillStyle = '#d0c0a0'; roundRect(x, y, w, h, 3); ctx.fill();
+      ctx.fillStyle = '#b0a080';
+      ctx.fillRect(x - 2, y, w + 4, 6); ctx.fillRect(x - 2, y + h - 6, w + 4, 6);
+    } else if (type === 'curtain') {
+      ctx.fillStyle = '#8a1a2a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#a83040';
+      for (let i = 0; i < w; i += 20) ctx.fillRect(x + i, y, 10, h);
+    } else if (type === 'noteDecor') {
+      ctx.fillStyle = '#ffd93d'; ctx.font = 'bold 20px Arial'; ctx.textAlign = 'center';
+      ctx.fillText('♪', x + w / 2, y + h / 2 + 6);
+    } else if (type === 'sand') {
+      ctx.fillStyle = '#e8d0a0'; ctx.fillRect(x, y, w, h);
+    } else if (type === 'sea') {
+      const g2 = ctx.createLinearGradient(0, y, 0, y + h);
+      g2.addColorStop(0, '#3a7aa0'); g2.addColorStop(1, '#2a5a80');
+      ctx.fillStyle = g2; ctx.fillRect(x, y, w, h);
+    } else if (type === 'lounger') {
+      ctx.fillStyle = '#f0e0a0'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.fillStyle = '#c0a060';
+      ctx.fillRect(x + 4, y + h, 4, 8); ctx.fillRect(x + w - 8, y + h, 4, 8);
+    } else if (type === 'umbrella') {
+      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x + w / 2, y + h); ctx.lineTo(x + w / 2, y + 4); ctx.stroke();
+      ctx.fillStyle = '#e8508a';
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y + 4);
+        ctx.arc(x + w / 2, y + 4, w / 2, ang, ang + Math.PI / 6);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (type === 'palm') {
+      ctx.fillStyle = '#6a4a2a';
+      ctx.fillRect(x + w * 0.4, y + h * 0.5, w * 0.2, h * 0.5);
+      ctx.fillStyle = '#2a8a3a';
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * 6.283 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2 + Math.cos(ang) * w * 0.4, y + h * 0.4 + Math.sin(ang) * h * 0.3, w * 0.4, h * 0.15, ang, 0, 6.283);
+        ctx.fill();
+      }
+    } else if (type === 'starfish') {
+      ctx.fillStyle = '#e8508a';
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * 6.283 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2 + Math.cos(ang) * w * 0.4, y + h / 2 + Math.sin(ang) * h * 0.4, w * 0.15, h * 0.35, ang, 0, 6.283);
+        ctx.fill();
+      }
+    } else if (type === 'shell') {
+      ctx.fillStyle = '#f0e0c0';
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h, w * 0.5, Math.PI, 0);
+      ctx.closePath(); ctx.fill();
+    } else if (type === 'castleColumn') {
+      ctx.fillStyle = '#8a7a6a'; roundRect(x, y, w, h, 3); ctx.fill();
+      ctx.fillStyle = '#a09080';
+      ctx.fillRect(x - 3, y, w + 6, 8); ctx.fillRect(x - 3, y + h - 8, w + 6, 8);
+    } else if (type === 'treasure') {
+      ctx.fillStyle = '#6a4a2a'; roundRect(x, y, w, h, 3); ctx.fill();
+      ctx.fillStyle = '#8a5a3a'; roundRect(x + 2, y - 4, w - 4, 8, 3); ctx.fill();
+      ctx.fillStyle = '#ffd93d';
+      ctx.fillRect(x + w / 2 - 4, y + h / 2 - 3, 8, 6);
+    } else if (type === 'castleFloor') {
+      ctx.fillStyle = '#5a4a3a'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+      for (let i = 0; i < w; i += 40) { ctx.beginPath(); ctx.moveTo(x + i, y); ctx.lineTo(x + i, y + h); ctx.stroke(); }
+    } else if (type === 'castleBanner') {
+      ctx.fillStyle = '#8a1a4a'; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#ffd93d';
+      for (let i = 0; i < w; i += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x + i + 30, y + 2);
+        ctx.lineTo(x + i + 45, y + h - 2);
+        ctx.lineTo(x + i + 15, y + h - 2);
+        ctx.closePath(); ctx.fill();
+      }
+    } else if (type === 'torch') {
+      ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x + w / 2 - 2, y + h * 0.3, 4, h * 0.7);
+      const flicker = 0.7 + Math.sin(performance.now() / 100) * 0.3;
+      ctx.fillStyle = `rgba(255, 150, 40, ${flicker})`;
+      ctx.beginPath(); ctx.arc(x + w / 2, y + h * 0.2, w * 0.6, 0, 6.283); ctx.fill();
+    } else if (type === 'deck') {
+      ctx.fillStyle = '#8a6a4a'; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1;
+      for (let i = 0; i < w; i += 30) { ctx.beginPath(); ctx.moveTo(x + i, y); ctx.lineTo(x + i, y + h); ctx.stroke(); }
+    } else if (type === 'barrel') {
+      ctx.fillStyle = '#6a4a2a'; roundRect(x, y, w, h, 4); ctx.fill();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y + h * 0.3); ctx.lineTo(x + w, y + h * 0.3); ctx.stroke();
+    } else if (type === 'crate') {
+      ctx.fillStyle = '#a0704a'; roundRect(x, y, w, h, 2); ctx.fill();
+      ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); ctx.stroke();
+    } else if (type === 'rope') {
+      ctx.strokeStyle = '#c0a060'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x, y + h / 2); ctx.lineTo(x + w, y + h / 2); ctx.stroke();
+    } else if (type === 'mast') {
+      ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x + w / 2 - 4, y, 8, h);
+      ctx.fillStyle = '#f0e0c0'; ctx.fillRect(x + w / 2 - 4, y + h * 0.2, w * 2, h * 0.15);
+    } else if (type === 'sail') {
+      ctx.fillStyle = 'rgba(240, 240, 230, 0.8)';
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.quadraticCurveTo(x + w / 2, y - 30, x + w, y + h);
+      ctx.closePath(); ctx.fill();
+    } else if (type === 'rock') {
+      ctx.fillStyle = '#6a6a7a';
+      ctx.beginPath();
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x + w * 0.2, y + h * 0.3);
+      ctx.lineTo(x + w * 0.5, y);
+      ctx.lineTo(x + w * 0.8, y + h * 0.4);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function draw() {
+    if (state === 'piano') { drawPianoWorld(); return; }
+    drawRoom();
+    const t = performance.now() / 300;
+    for (const h of hearts) drawHeart(h, t);
+    drawBonusFlowers(t);
+    drawCarSlowItem(t);
+    drawTargetMarker();
+    drawArtem(t);
+    drawIrina(t);
+    const d = Math.hypot(
+      (artem.x + artem.w / 2) - (irina.x + irina.w / 2),
+      (artem.y + artem.h / 2) - (irina.y + irina.h / 2)
+    );
+    if (d < 140 && state === 'playing') {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 80, 120, ${0.7 - d / 200})`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, W - 4, H - 4);
+      ctx.restore();
+    }
+    if (msg) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, msgTimer);
+      ctx.font = 'bold 18px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = '#000';
+      ctx.shadowBlur = 6;
+      ctx.fillText(msg, W / 2, H * 0.12);
+      ctx.restore();
+    }
+  }
+
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!last) last = now;
+    let dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.05) dt = 0.05;
+    update(dt);
+    draw();
+  }
+
+  function setTargetFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    target = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    ensureAudio();
+    if (state === 'piano' && pianoWorld) {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      if (px > W - 100 && py > 20 && px < W - 10 && py < 56) {
+        exitPianoWorld(false);
+        return;
+      }
+      pianoWorld.pointerActive = true;
+      pianoWorld.target = { x: px, y: py };
+      pointerStartY = py;
+      pointerStartTime = performance.now();
+      canvas.setPointerCapture(e.pointerId);
+      if (pianoWorld.artem.onGround) {
+        pianoWorld.artem.vy = -13;
+        pianoWorld.artem.onGround = false;
+        beep(660, 0.1, 'sine', 0.1);
+      }
+      return;
+    }
+    if (state !== 'playing') return;
+    e.preventDefault();
+    pointerActive = true;
+    pointerStartX = e.clientX;
+    pointerStartY = e.clientY;
+    pointerStartTime = performance.now();
+    setTargetFromEvent(e);
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (state === 'piano' && pianoWorld && pianoWorld.pointerActive) {
+      const rect = canvas.getBoundingClientRect();
+      pianoWorld.target = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      return;
+    }
+    if (state !== 'playing' || !pointerActive) return;
+    e.preventDefault();
+    setTargetFromEvent(e);
+  });
+
+  function stopPointer(e) {
+    if (state === 'piano' && pianoWorld) {
+      pianoWorld.pointerActive = false;
+      pianoWorld.target = null;
+      try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    if (pointerActive && pointerStartY !== null && e.clientY !== undefined) {
+      const dy = pointerStartY - e.clientY;
+      const dtms = performance.now() - pointerStartTime;
+      if (dy > 40 && dtms < 500 && jumpTimer <= 0) {
+        jumpTimer = JUMP_DURATION;
+        beep(660, 0.1, 'sine', 0.1);
+      }
+    }
+    if (pointerActive && e.clientX !== undefined && state === 'playing' &&
+        level().special && level().special.piano) {
+      const rect = canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const dxp = Math.abs(e.clientX - pointerStartX);
+      const dyp = Math.abs(e.clientY - pointerStartY);
+      if (dxp < 15 && dyp < 15) {
+        const piano = decor.find(d => d.type === 'piano');
+        if (piano && px > piano.x && px < piano.x + piano.w && py > piano.y && py < piano.y + piano.h) {
+          enterPianoWorld();
+          pointerActive = false;
+          pointerStartY = null;
+          try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+      }
+    }
+    pointerActive = false;
+    target = null;
+    pointerStartY = null;
+    try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
+  canvas.addEventListener('pointerup', stopPointer);
+  canvas.addEventListener('pointercancel', stopPointer);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+  canvas.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+  document.addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    if (e.key === ' ' && state === 'piano' && pianoWorld && pianoWorld.artem.onGround) {
+      pianoWorld.artem.vy = -13;
+      pianoWorld.artem.onGround = false;
+      beep(660, 0.1, 'sine', 0.1);
+    } else if (e.key === ' ' && state === 'playing' && jumpTimer <= 0) {
+      jumpTimer = JUMP_DURATION;
+      beep(660, 0.1, 'sine', 0.1);
+    }
+  });
+  document.addEventListener('keyup', e => { keys[e.key] = false; });
+
+  progress.seenChapters = progress.seenChapters || {};
+  if (!progress.seenChapters[0]) {
+    progress.seenChapters[0] = true;
+    saveProgress();
+    showStory(CHAPTERS[0].title, CHAPTERS[0].intro, () => startLevel(progress.current));
+  } else {
+    state = 'paused';
+    showOverlay('💕 Ирина и Артем',
+      'Веди пальцем — Артем бежит. Свайп вверх — прыжок. Тапни по роялю — войти в мир рояля!',
+      '3 главы · ' + LEVELS.length + ' уровней · 6 скинов',
+      'Продолжить', () => startLevel(progress.current));
+  }
+  startMusic();
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
